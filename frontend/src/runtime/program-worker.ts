@@ -95,7 +95,22 @@ async function start({ wasm, canvas, env, profile, files }: Start) {
     env_ = { ...gl.imports(), ...glut.imports() };
   }
 
+  // Sleep (Windows; eski GLAUX/GLUT örneklerinde main'de çiz → glFlush → Sleep(3000) → çık):
+  // main sırasında JSPI ile gerçekten bekler — kare ekranda görünür ve süre kadar kalır. GLUT geri çağırmalarının
+  // içinde askıya alınamaz (JS'ten çağrılırlar): orada en çok 5 sn meşgul bekleme (kare bekleme bitince görünür).
+  let inMain = false;
+  const busyWait = (ms: number) => {
+    const end = performance.now() + Math.min(Math.max(ms, 0), 5000);
+    while (performance.now() < end) {
+      /* bekle */
+    }
+  };
+  const canSuspend = !!(jspi.Suspending && jspi.promising);
+  env_.Sleep = (ms: number) => (inMain && canSuspend ? new Promise((r) => setTimeout(r, ms >>> 0)) : busyWait(ms >>> 0));
+  if (canSuspend) suspending = [...suspending, "Sleep"];
+
   const module = await WebAssembly.compile(wasm);
+  const usesSleep = WebAssembly.Module.imports(module).some((i) => i.module === "env" && i.name === "Sleep");
   // Taklit edilmeyen bir fonksiyon çağrılırsa açık hata ver (bağlama başarısız olmasın).
   for (const imp of WebAssembly.Module.imports(module)) {
     if (imp.module === "env" && !(imp.name in env_)) {
@@ -111,7 +126,14 @@ async function start({ wasm, canvas, env, profile, files }: Start) {
 
   try {
     if (profile === "modern") await jspi.promising!(exports()._start)();
-    else exports()._start();
+    else if (usesSleep && canSuspend) {
+      inMain = true;
+      try {
+        await jspi.promising!(exports()._start)();
+      } finally {
+        inMain = false; // glutMainLoop'a girildiyse geri çağırmalar artık JS'ten
+      }
+    } else exports()._start();
     exit(0, "exit"); // main döndü (GLFW döngüsü bitti ya da GLUT glutMainLoop çağırmadı)
   } catch (e) {
     programError(e);

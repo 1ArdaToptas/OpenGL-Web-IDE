@@ -103,7 +103,7 @@ describe("includeDecorations: kütüphane IDE'de var mı", () => {
 
 describe("toMarkers: moda göre açıklama", () => {
   it("tarayıcı modunda eksik komut için 'tarayıcı sürümünde yok' der; yerel modda demez", () => {
-    const d = [{ file: "a.c", line: 1, col: 1, severity: "error" as const, message: "call to undeclared function 'glutSolidSphere'" }];
+    const d = [{ file: "a.c", line: 1, col: 1, severity: "error" as const, message: "call to undeclared function 'glutSolidTeapot'" }];
     expect(toMarkers(d, "a.c", { web: true })[0].message).toContain("yerel modda");
     expect(toMarkers(d, "a.c", { web: false })[0].message).not.toContain("tarayıcı sürümünde");
   });

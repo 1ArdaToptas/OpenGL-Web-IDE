@@ -76,3 +76,67 @@ export function transform(m: Mat4, x: number, y: number, z: number, w = 1): [num
     m[3] * x + m[7] * y + m[11] * z + m[15] * w,
   ];
 }
+
+/** gluLookAt: göz (ex,ey,ez), hedef (cx,cy,cz), yukarı (ux,uy,uz). */
+export function lookAt(ex: number, ey: number, ez: number, cx: number, cy: number, cz: number, ux: number, uy: number, uz: number): Mat4 {
+  let [fx, fy, fz] = [cx - ex, cy - ey, cz - ez];
+  const fl = Math.hypot(fx, fy, fz) || 1;
+  [fx, fy, fz] = [fx / fl, fy / fl, fz / fl];
+  // s = f × up
+  let [sx, sy, sz] = [fy * uz - fz * uy, fz * ux - fx * uz, fx * uy - fy * ux];
+  const sl = Math.hypot(sx, sy, sz) || 1;
+  [sx, sy, sz] = [sx / sl, sy / sl, sz / sl];
+  // u = s × f
+  const [vx, vy, vz] = [sy * fz - sz * fy, sz * fx - sx * fz, sx * fy - sy * fx];
+  const m = new Float64Array([sx, vx, -fx, 0, sy, vy, -fy, 0, sz, vz, -fz, 0, 0, 0, 0, 1]);
+  return multiply(m, translate(-ex, -ey, -ez));
+}
+
+/** glFrustum */
+export function frustum(l: number, r: number, b: number, t: number, n: number, f: number): Mat4 {
+  const m = new Float64Array(16);
+  m[0] = (2 * n) / (r - l);
+  m[5] = (2 * n) / (t - b);
+  m[8] = (r + l) / (r - l);
+  m[9] = (t + b) / (t - b);
+  m[10] = -(f + n) / (f - n);
+  m[11] = -1;
+  m[14] = (-2 * f * n) / (f - n);
+  return m;
+}
+
+/** Genel 4x4 ters matris (tekil ise null). */
+export function invert(m: Mat4): Mat4 | null {
+  const inv = new Float64Array(16);
+  inv[0] = m[5] * m[10] * m[15] - m[5] * m[11] * m[14] - m[9] * m[6] * m[15] + m[9] * m[7] * m[14] + m[13] * m[6] * m[11] - m[13] * m[7] * m[10];
+  inv[4] = -m[4] * m[10] * m[15] + m[4] * m[11] * m[14] + m[8] * m[6] * m[15] - m[8] * m[7] * m[14] - m[12] * m[6] * m[11] + m[12] * m[7] * m[10];
+  inv[8] = m[4] * m[9] * m[15] - m[4] * m[11] * m[13] - m[8] * m[5] * m[15] + m[8] * m[7] * m[13] + m[12] * m[5] * m[11] - m[12] * m[7] * m[9];
+  inv[12] = -m[4] * m[9] * m[14] + m[4] * m[10] * m[13] + m[8] * m[5] * m[14] - m[8] * m[6] * m[13] - m[12] * m[5] * m[10] + m[12] * m[6] * m[9];
+  inv[1] = -m[1] * m[10] * m[15] + m[1] * m[11] * m[14] + m[9] * m[2] * m[15] - m[9] * m[3] * m[14] - m[13] * m[2] * m[11] + m[13] * m[3] * m[10];
+  inv[5] = m[0] * m[10] * m[15] - m[0] * m[11] * m[14] - m[8] * m[2] * m[15] + m[8] * m[3] * m[14] + m[12] * m[2] * m[11] - m[12] * m[3] * m[10];
+  inv[9] = -m[0] * m[9] * m[15] + m[0] * m[11] * m[13] + m[8] * m[1] * m[15] - m[8] * m[3] * m[13] - m[12] * m[1] * m[11] + m[12] * m[3] * m[9];
+  inv[13] = m[0] * m[9] * m[14] - m[0] * m[10] * m[13] - m[8] * m[1] * m[14] + m[8] * m[2] * m[13] + m[12] * m[1] * m[10] - m[12] * m[2] * m[9];
+  inv[2] = m[1] * m[6] * m[15] - m[1] * m[7] * m[14] - m[5] * m[2] * m[15] + m[5] * m[3] * m[14] + m[13] * m[2] * m[7] - m[13] * m[3] * m[6];
+  inv[6] = -m[0] * m[6] * m[15] + m[0] * m[7] * m[14] + m[4] * m[2] * m[15] - m[4] * m[3] * m[14] - m[12] * m[2] * m[7] + m[12] * m[3] * m[6];
+  inv[10] = m[0] * m[5] * m[15] - m[0] * m[7] * m[13] - m[4] * m[1] * m[15] + m[4] * m[3] * m[13] + m[12] * m[1] * m[7] - m[12] * m[3] * m[5];
+  inv[14] = -m[0] * m[5] * m[14] + m[0] * m[6] * m[13] + m[4] * m[1] * m[14] - m[4] * m[2] * m[13] - m[12] * m[1] * m[6] + m[12] * m[2] * m[5];
+  inv[3] = -m[1] * m[6] * m[11] + m[1] * m[7] * m[10] + m[5] * m[2] * m[11] - m[5] * m[3] * m[10] - m[9] * m[2] * m[7] + m[9] * m[3] * m[6];
+  inv[7] = m[0] * m[6] * m[11] - m[0] * m[7] * m[10] - m[4] * m[2] * m[11] + m[4] * m[3] * m[10] + m[8] * m[2] * m[7] - m[8] * m[3] * m[6];
+  inv[11] = -m[0] * m[5] * m[11] + m[0] * m[7] * m[9] + m[4] * m[1] * m[11] - m[4] * m[3] * m[9] - m[8] * m[1] * m[7] + m[8] * m[3] * m[5];
+  inv[15] = m[0] * m[5] * m[10] - m[0] * m[6] * m[9] - m[4] * m[1] * m[10] + m[4] * m[2] * m[9] + m[8] * m[1] * m[6] - m[8] * m[2] * m[5];
+  const det = m[0] * inv[0] + m[1] * inv[4] + m[2] * inv[8] + m[3] * inv[12];
+  if (!det) return null;
+  for (let i = 0; i < 16; i++) inv[i] /= det;
+  return inv;
+}
+
+/** Normali göz uzayına taşır: model-görünüm matrisinin ters-devriği (OpenGL kuralı; normalleştirmez). */
+export function transformNormal(m: Mat4, x: number, y: number, z: number): [number, number, number] {
+  const inv = invert(m) ?? identity();
+  // (M⁻¹)ᵀ · n  →  satır i: inv'in i. sütunu
+  return [
+    inv[0] * x + inv[1] * y + inv[2] * z,
+    inv[4] * x + inv[5] * y + inv[6] * z,
+    inv[8] * x + inv[9] * y + inv[10] * z,
+  ];
+}

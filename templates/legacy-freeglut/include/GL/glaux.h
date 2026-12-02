@@ -7,7 +7,7 @@
  * Desteklenenler: pencere (auxInitDisplayMode/Position/Window, auxMainLoop, auxSwapBuffers, auxQuit),
  * geri çağırmalar (auxReshapeFunc, auxExposeFunc, auxIdleFunc, auxKeyFunc, auxMouseFunc), auxGetMouseLoc,
  * şekiller: küre, küp, kutu, simit (torus), silindir, koni, dörtyüzlü, sekizyüzlü (tel ve dolu).
- * Yalnız yerel modda: ok tuşları, fare sürükleme (AUX_MOUSELOC), çaydanlık, yirmiyüzlü, onikiyüzlü.
+ * Ok tuşları ve fare sürükleme (AUX_MOUSELOC) iki modda da. Yalnız yerel modda: çaydanlık, yirmiyüzlü, onikiyüzlü.
  * Yok: resim yükleme (auxRGBImageLoad, auxDIBImageLoad), yazı (auxDrawStr), renk paleti (indeks kipi). */
 #ifndef OGLIDE_GLAUX_H
 #define OGLIDE_GLAUX_H
@@ -172,12 +172,8 @@ static inline struct oglide_aux_state *oglide_aux(void)
     return &s;
 }
 
-/* Tarayıcı modunda (WebAssembly) bulunmayan GLUT/GL çağrıları için koruma */
-#if defined(__wasm__)
-#define OGLIDE_AUX_NORMAL(x, y, z) ((void)(x), (void)(y), (void)(z)) /* ışık yok; değerler kullanılmış sayılsın */
-#else
+/* Normaller (ışıklandırma için) iki modda da verilir */
 #define OGLIDE_AUX_NORMAL(x, y, z) glNormal3f((GLfloat)(x), (GLfloat)(y), (GLfloat)(z))
-#endif
 
 /* ---- Pencere ---- */
 static inline void auxInitDisplayMode(GLenum mode) { oglide_aux()->mode = mode; }
@@ -190,6 +186,18 @@ static inline void auxInitPosition(int x, int y, int width, int height)
     s->w = width;
     s->h = height;
 }
+
+static inline void oglide_aux_noop_display(void) {}
+
+#if !defined(__wasm__)
+/* Yerel mod: pencere olaylarını işle (FreeGLUT eklentisi). GLAUX programları çoğu zaman mesaj döngüsü olmadan
+ * main'de çizip Sleep ile bekler; olay işlenmezse pencere hiç görünmez (Windows 10/11, DWM). */
+static inline void oglide_aux_pump(void)
+{
+    int k;
+    for (k = 0; k < 8; k++) glutMainLoopEvent();
+}
+#endif
 
 static inline GLenum auxInitWindowA(const char *title)
 {
@@ -209,6 +217,12 @@ static inline GLenum auxInitWindowA(const char *title)
     glutInitWindowPosition(s->x, s->y);
     glutInitWindowSize(s->w, s->h);
     glutCreateWindow(title ? title : "GLAUX");
+    /* GLAUX'ta çizim main'de de olabilir: boş bir çizim geri çağırması (FreeGLUT, yeniden boyamada geri çağırma
+     * yoksa programı durdurur; auxMainLoop kendi çizimini kaydeder). */
+    glutDisplayFunc(oglide_aux_noop_display);
+#if !defined(__wasm__)
+    oglide_aux_pump(); /* pencere ekranda görünsün, sonra çizilsin */
+#endif
     return GL_TRUE;
 }
 #define auxInitWindow auxInitWindowA
@@ -276,7 +290,6 @@ static inline void oglide_aux_mouse(int button, int state, int x, int y)
     oglide_aux_call_mouse(oglide_aux_button(button), state == GLUT_DOWN ? 0 : 1, x, y);
 }
 
-#if !defined(__wasm__)
 static inline void oglide_aux_special(int key, int x, int y)
 {
     int k = key == GLUT_KEY_LEFT ? AUX_LEFT : key == GLUT_KEY_UP ? AUX_UP
@@ -291,7 +304,6 @@ static inline void oglide_aux_motion(int x, int y)
     int b;
     for (b = 0; b < 3; b++) oglide_aux_call_mouse(b, 2, x, y);
 }
-#endif
 
 static inline void auxMainLoop(AUXMAINPROC display)
 {
@@ -301,11 +313,12 @@ static inline void auxMainLoop(AUXMAINPROC display)
     glutReshapeFunc(oglide_aux_reshape);
     glutKeyboardFunc(oglide_aux_keyboard);
     glutMouseFunc(oglide_aux_mouse);
-#if !defined(__wasm__)
     glutSpecialFunc(oglide_aux_special);
     glutMotionFunc(oglide_aux_motion);
-#endif
     if (s->idle) glutIdleFunc(oglide_aux_idle);
+    /* GLAUX, döngüye girerken boyut işlevini kendisi çağırır. Pencerenin ilk boyut olayı auxInitWindow içinde
+     * işlenmiş olabilir (auxReshapeFunc'tan önce): çağırmazsak izdüşüm hiç kurulmaz. */
+    oglide_aux_reshape(glutGet(GLUT_WINDOW_WIDTH), glutGet(GLUT_WINDOW_HEIGHT));
     glutMainLoop();
 }
 
@@ -495,6 +508,20 @@ static inline void auxWireIcosahedron(GLdouble r) { glPushMatrix(); glScaled(r, 
 static inline void auxSolidIcosahedron(GLdouble r) { glPushMatrix(); glScaled(r, r, r); glutSolidIcosahedron(); glPopMatrix(); }
 static inline void auxWireDodecahedron(GLdouble r) { glPushMatrix(); glScaled(r, r, r); glutWireDodecahedron(); glPopMatrix(); }
 static inline void auxSolidDodecahedron(GLdouble r) { glPushMatrix(); glScaled(r, r, r); glutSolidDodecahedron(); glPopMatrix(); }
+#endif
+
+#if !defined(__wasm__) && defined(_WIN32)
+/* Yerel mod: GLAUX programındaki Sleep beklerken pencere olaylarını işler (pencere "yanıt vermiyor"a düşmez,
+ * çizim ekranda kalır). Tarayıcı modunda Sleep zaten çizimi gösterip bekler. */
+static inline void oglide_aux_sleep(unsigned long ms)
+{
+    DWORD end = GetTickCount() + (DWORD)ms;
+    do {
+        if (oglide_aux()->inited) glutMainLoopEvent();
+        (Sleep)(10); /* parantez: aşağıdaki makroya değil gerçek Sleep'e gider */
+    } while ((long)(end - GetTickCount()) > 0);
+}
+#define Sleep(ms) oglide_aux_sleep((unsigned long)(ms))
 #endif
 
 #ifdef __cplusplus

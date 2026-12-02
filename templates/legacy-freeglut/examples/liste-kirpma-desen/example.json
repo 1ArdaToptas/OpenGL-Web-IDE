@@ -1,0 +1,5 @@
+{
+  "title": "Display list, kırpma ve desen",
+  "description": "glNewList/glCallList ile tekrar eden çizim, glClipPlane ile kırpma, glPolygonStipple, glRectf ve glEdgeFlag.",
+  "kind": "statik"
+}

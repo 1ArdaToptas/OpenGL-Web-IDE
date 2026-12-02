@@ -1,7 +1,7 @@
 // glBegin/glEnd ilkellerinin WebGL'e çevrilmesi (saf, WebGL'siz test edilebilir).
-// Köşeler kırpma uzayındadır: [x, y, z, w, r, g, b, a].
-
-export type Vertex = [number, number, number, number, number, number, number, number];
+// Köşeler kırpma uzayındadır: [x, y, z, w, r, g, b, a] (+ isteğe bağlı ekler: [8..11] göz uzayı konumu
+// — glClipPlane için, [12] kenar bayrağı — glEdgeFlag için). Ekler dönüşümlerde korunur.
+export type Vertex = number[];
 export type Segment = [Vertex, Vertex];
 
 export const GL = {
@@ -17,7 +17,9 @@ export interface Geometry {
 }
 
 /** Köşenin rengini başka bir köşeninkiyle değiştirir (konum aynı kalır). */
-const paint = (p: Vertex, from: Vertex): Vertex => [p[0], p[1], p[2], p[3], from[4], from[5], from[6], from[7]];
+const paint = (p: Vertex, from: Vertex): Vertex => [p[0], p[1], p[2], p[3], from[4], from[5], from[6], from[7], ...p.slice(8)];
+/** glEdgeFlag(GL_FALSE) ile işaretlenen köşeden başlayan kenar tel kafeste çizilmez (yalnız bağımsız ilkellerde). */
+const edgeOn = (p: Vertex) => p[12] !== 0;
 
 /**
  * Bir ilkeli (glBegin kipi + glPolygonMode) çizilecek üçgen / çizgi / noktaya çevirir.
@@ -48,7 +50,9 @@ export function primitiveToGeometry(mode: number, v: Vertex[], polygonMode: numb
   const edges: Segment[] = [];
   const tri = (a: number, b: number, c: number, p: number) =>
     tris.push(...(flat ? [paint(v[a], v[p]), paint(v[b], v[p]), paint(v[c], v[p])] : [v[a], v[b], v[c]]));
-  const loop = (idx: number[], p: number) => idx.forEach((i, k) => edges.push(seg(i, idx[(k + 1) % idx.length], p)));
+  const flags = mode === GL.TRIANGLES || mode === GL.QUADS || mode === GL.POLYGON; // kenar bayrağı yalnız bunlarda
+  const loop = (idx: number[], p: number) =>
+    idx.forEach((i, k) => (!flags || edgeOn(v[i])) && edges.push(seg(i, idx[(k + 1) % idx.length], p)));
   if (mode === GL.TRIANGLES) {
     for (let i = 0; i + 2 < v.length; i += 3) {
       tri(i, i + 1, i + 2, i + 2);
@@ -97,7 +101,8 @@ export function stippleDistances(segments: Segment[], viewport: [number, number]
   let d = 0;
   return segments.map(([a, b]) => {
     if (!continuous) d = 0;
-    const len = Math.hypot(((b[0] / b[3] - a[0] / a[3]) * vw) / 2, ((b[1] / b[3] - a[1] / a[3]) * vh) / 2);
+    // OpenGL sayacı her üretilen parçada (ana eksendeki her pikselde) bir artar: max(|dx|, |dy|), Öklid değil
+    const len = Math.max(Math.abs(((b[0] / b[3] - a[0] / a[3]) * vw) / 2), Math.abs(((b[1] / b[3] - a[1] / a[3]) * vh) / 2));
     const out: [number, number] = [d, d + len];
     d += len;
     return out;
@@ -105,7 +110,7 @@ export function stippleDistances(segments: Segment[], viewport: [number, number]
 }
 
 /**
- * Bir doğru parçasını viewport'ta `widthPx` piksel kalınlığında iki üçgene açar
+ * Bir doğru parçasını viewport'ta `widthPx` piksel kalınlığında iki üçgene açar (OpenGL kuralıyla yan eksende)
  * (WebGL yalnızca 1 px çizgi garanti eder; glLineWidth > 1 bununla desteklenir).
  */
 export function thickSegment(a: Vertex, b: Vertex, widthPx: number, viewport: [number, number]): Vertex[] {
@@ -115,11 +120,13 @@ export function thickSegment(a: Vertex, b: Vertex, widthPx: number, viewport: [n
   const [bx, by, bz] = ndc(b);
   const dx = ((bx - ax) * vw) / 2;
   const dy = ((by - ay) * vh) / 2;
-  const len = Math.hypot(dx, dy) || 1;
-  const nx = ((-dy / len) * widthPx) / vw; // yarım genişlik * 2 / vw
-  const ny = ((dx / len) * widthPx) / vh;
-  const p = (x: number, y: number, z: number, c: number[]): Vertex => [x, y, z, 1, c[0], c[1], c[2], c[3]];
-  const ca = a.slice(4);
+  // OpenGL (yumuşatmasız geniş çizgi): yan eksende genişler — x-ana çizgi dikey, y-ana çizgi yatay; parallelkenar.
+  // yarım genişlik (px) → NDC: w/2 * 2 / boyut = w / boyut
+  const xMajor = Math.abs(dx) >= Math.abs(dy);
+  const nx = xMajor ? 0 : widthPx / vw;
+  const ny = xMajor ? widthPx / vh : 0;
+  const p = (x: number, y: number, z: number, c: number[]): Vertex => [x, y, z, 1, ...c];
+  const ca = a.slice(4); // renk + ekler (göz konumu) korunur
   const cb = b.slice(4);
   const a1 = p(ax + nx, ay + ny, az, ca);
   const a2 = p(ax - nx, ay - ny, az, ca);

@@ -25,7 +25,8 @@ export function compileArgs(paths: string[], s: BuildSettings): string[] {
     "--target=wasm32-wasip1",
     s.config === "Release" ? "-O2" : "-O0",
     cxx ? `-std=c++${s.cxx_std ?? "17"}` : `-std=c${s.c_std ?? "17"}`,
-    ...(cxx ? ["-fno-exceptions"] : []),
+    // g++ ile aynı: {} içinde daraltma (double→float) uyarı olsun, hata değil (eski ders kodları buna dayanır)
+    ...(cxx ? ["-fno-exceptions", "-Wno-error=c++11-narrowing"] : []),
     ...warnings,
     "-fdiagnostics-color=never",
     "-Ioglide/include",

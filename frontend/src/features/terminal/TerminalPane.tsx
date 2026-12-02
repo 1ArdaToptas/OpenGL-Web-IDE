@@ -1,21 +1,20 @@
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import { type Ref, useEffect, useImperativeHandle, useRef } from "react";
+import { type ThemeId, terminalColors } from "../theme/theme";
 
 export interface TerminalHandle {
   write: (text: string) => void;
   clear: () => void;
 }
 
-const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-
-export function TerminalPane({ ref, theme }: { ref: Ref<TerminalHandle>; theme?: string }) {
+export function TerminalPane({ ref, theme = "standart" }: { ref: Ref<TerminalHandle>; theme?: ThemeId }) {
   const host = useRef<HTMLDivElement>(null);
   const term = useRef<Terminal | null>(null);
 
   // Tema değişince (data-theme) terminal renklerini yeni değişkenlerden al
   useEffect(() => {
-    if (term.current) term.current.options.theme = { background: token("--color-bg"), foreground: token("--color-fg") };
+    if (term.current) term.current.options.theme = terminalColors(theme);
   }, [theme]);
 
   useEffect(() => {
@@ -24,7 +23,7 @@ export function TerminalPane({ ref, theme }: { ref: Ref<TerminalHandle>; theme?:
       fontSize: 13,
       disableStdin: true, // stdin henüz desteklenmiyor
       scrollback: 5000,
-      theme: { background: token("--color-bg"), foreground: token("--color-fg") },
+      theme: terminalColors(theme),
     });
     const fit = new FitAddon();
     t.loadAddon(fit);

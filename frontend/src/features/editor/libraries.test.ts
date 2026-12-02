@@ -58,17 +58,17 @@ describe("fonksiyonlar", () => {
   it("taklit başlıklarındaki fonksiyonları tanır", () => {
     expect(isAvailableFunction("glBegin")).toBe(true);
     expect(isAvailableFunction("glfwCreateWindow")).toBe(true);
-    expect(isAvailableFunction("glutSolidSphere")).toBe(false);
+    expect(isAvailableFunction("glutSolidSphere")).toBe(true); // 2026-12-02: ZIP envanteri için eklendi
+    expect(isAvailableFunction("gluLookAt")).toBe(true);
+    expect(isAvailableFunction("glutSolidTeapot")).toBe(false);
   });
 
   it.each([
     ["glVertex2d", "glVertex2f"], // aynı komutun başka sayı türü
     ["glColor3d", "glColor3f"],
     ["glBegn", "glBegin"], // yazım hatası
-    ["glutSolidSphere", "yerel modda"],
-    ["glLightfv", "ışık"],
-    ["glutSpecialFunc", "glutKeyboardFunc"],
-    ["glRectf", "GL_QUADS"],
+    ["glutSolidTeapot", "yerel modda"],
+    ["glutWireCone", "glutSolidSphere"],
     ["glFooBar", "henüz yok"],
   ])("%s → öneri %s içerir", (name, part) => {
     expect(functionAdvice(name, true)).toContain(part);

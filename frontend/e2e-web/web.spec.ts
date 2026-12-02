@@ -2,6 +2,8 @@ import { type Page, expect, test } from "@playwright/test";
 
 const BG = [26, 26, 31];
 const near = (a: number[], b: number[], tol: number) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
+/** Işık ve malzeme örneğinin merkezi — yerel GPU referansı (MinGW + gerçek OpenGL, 2026-12-02 ölçüldü) */
+const REF_ISIK_MERKEZ = [178, 45, 45];
 let n = 0;
 const uniqueName = (p: string) => `${p}-${Date.now().toString(36)}-${n++}`;
 const terminal = (page: Page) => page.locator(".xterm-rows");
@@ -397,9 +399,13 @@ test("klasik Legacy programı (windows.h koruması, gl/glu/glut başlıkları, G
   await expect(page.getByLabel(/Program penceresi/)).toBeVisible({ timeout: 120_000 });
   await expect(page.getByRole("tab", { name: /Sorunlar \(0\)/ })).toBeVisible();
   // Dış kare düz: kenar satırı (y = 30 → %20 yukarıdan) beyaz; iç kare desenli: kenarı (y = 15 → %35) kesik kesik
-  await expect.poll(async () => (await canvasRow(page, 0.5 - 0.3)).runs, { timeout: 20_000 }).toBe(1);
-  const inner = await canvasRow(page, 0.5 - 0.15);
-  expect(inner.runs).toBeGreaterThan(3);
+  // 1 px'lik keskin çizgiler: hedef satırın ±3 px çevresinde en çok dolu satırı al
+  const bestRow = async (fy: number) => {
+    const rows = await Promise.all([-3, -2, -1, 0, 1, 2, 3].map((d) => canvasRow(page, fy + d / 500)));
+    return rows.sort((a, b) => b.lit - a.lit)[0];
+  };
+  await expect.poll(async () => (await bestRow(0.5 - 0.3)).runs, { timeout: 20_000 }).toBe(1);
+  expect((await bestRow(0.5 - 0.15)).runs).toBeGreaterThan(3);
 });
 
 
@@ -435,3 +441,105 @@ test("tema: Sakura (toz pembe) seçilir, editör ve sayfa renkleri değişir, ye
   await expect.poll(bodyBg).toBe("rgb(15, 23, 42)");
 });
 
+
+test("tema değişince terminal renkleri de hemen değişir", { tag: "@tum-tarayicilar" }, async ({ page }) => {
+  await openWeb(page);
+  await createProject(page, uniqueName("terminal-tema"));
+  await page.getByRole("tab", { name: "Terminal" }).click();
+  const termBg = () => page.evaluate(() => getComputedStyle(document.querySelector(".xterm-scrollable-element")!).backgroundColor);
+  await expect.poll(termBg).toBe("rgb(15, 23, 42)");
+  await page.getByRole("combobox", { name: "Tema" }).selectOption({ label: "Sakura (toz pembe)" });
+  await expect.poll(termBg).toBe("rgb(255, 244, 248)");
+  await page.getByRole("combobox", { name: "Tema" }).selectOption({ label: "Standart (koyu)" });
+  await expect.poll(termBg).toBe("rgb(15, 23, 42)");
+});
+
+/** Tuvalde (0..1, 0..1; y aşağı) bir noktanın rengi. */
+async function canvasAt(page: Page, fx: number, fy: number): Promise<number[]> {
+  const png = (await page.getByLabel(/Program penceresi/).screenshot()).toString("base64");
+  return page.evaluate(async ([b64, x, y]) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${b64}`;
+    await img.decode();
+    const c = new OffscreenCanvas(img.width, img.height);
+    const ctx = c.getContext("2d")!;
+    ctx.drawImage(img, 0, 0);
+    return [...ctx.getImageData(Math.round(img.width * (x as number)), Math.round(img.height * (y as number)), 1, 1).data.slice(0, 3)];
+  }, [png, fx, fy] as const);
+}
+
+async function runCode(page: Page, code: string) {
+  await page.locator(".monaco-editor .view-lines").first().click();
+  await page.keyboard.press("Control+A");
+  await page.keyboard.press("Delete");
+  await insertCode(page, code);
+  await button(page, "Çalıştır").click();
+  await expect(page.getByLabel(/Program penceresi/)).toBeVisible({ timeout: 120_000 });
+}
+
+test("GLAUX tarzı main'de çiz + Sleep: çizim Sleep süresince ekranda kalır, sonra program biter", async ({ page }) => {
+  await openWeb(page);
+  await createProject(page, uniqueName("sleep"));
+  await runCode(page, [
+    "#include <GL/gl.h>",
+    "#include <GL/glaux.h>",
+    "int main(void) {",
+    "auxInitDisplayMode(AUX_SINGLE | AUX_RGBA); auxInitPosition(0, 0, 400, 400); auxInitWindow(\"s\");",
+    "glClearColor(0, 0, 0, 0); glClear(GL_COLOR_BUFFER_BIT); glColor3f(0, 1, 0);",
+    "glRectf(-0.5f, -0.5f, 0.5f, 0.5f); glFlush();",
+    "Sleep(2500); return 0; }",
+    "",
+  ].join("\n"));
+  await expect(page.getByRole("status")).toHaveText("Çalışıyor…");
+  await expect.poll(async () => near(await canvasCenter(page), [0, 255, 0], 8), { timeout: 2000 }).toBe(true);
+  await expect(page.getByRole("status")).toHaveText("Hazır", { timeout: 10_000 }); // Sleep bitince main döner
+});
+
+test("program pencere boyutu (glutInitWindowSize / varsayılan 300x300) sayfada oranı korunarak gösterilir", async ({ page }) => {
+  await openWeb(page);
+  await createProject(page, uniqueName("boyut"));
+  await runCode(page, [
+    "#include <GL/glut.h>",
+    "static void d(void) { glClear(GL_COLOR_BUFFER_BIT); glFlush(); }",
+    "int main(int argc, char **argv) { glutInit(&argc, argv); glutInitWindowSize(400, 200);",
+    "glutCreateWindow(\"b\"); glutDisplayFunc(d); glutMainLoop(); return 0; }",
+    "",
+  ].join("\n"));
+  const box = (await page.getByLabel(/Program penceresi/).boundingBox())!;
+  expect(box.width / box.height).toBeCloseTo((400 + 2) / (200 + 2), 1); // 1 px kenarlık
+});
+
+test("ışık ve malzeme örneği: masaüstü GPU referansıyla aynı renkler", async ({ page }) => {
+  await openWeb(page);
+  await createProject(page, uniqueName("isik"), "Işık ve malzeme (statik)");
+  await button(page, "Çalıştır").click();
+  await expect(page.getByLabel(/Program penceresi/)).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByRole("tab", { name: /Sorunlar \(0\)/ })).toBeVisible();
+  // Referanslar: yerel MinGW + gerçek OpenGL (tests/engine/test_native_build_run.py ile aynı noktalar)
+  await expect.poll(async () => near(await canvasCenter(page), REF_ISIK_MERKEZ, 14), { timeout: 20_000 }).toBe(true);
+});
+
+test("display list + kırpma düzlemi + çokgen deseni + kenar bayrağı", async ({ page }) => {
+  await openWeb(page);
+  await createProject(page, uniqueName("liste"), "Display list, kırpma ve desen (statik)");
+  await button(page, "Çalıştır").click();
+  await expect(page.getByLabel(/Program penceresi/)).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByRole("tab", { name: /Sorunlar \(0\)/ })).toBeVisible();
+  const bg = [26, 26, 31];
+  // Liste üç kez çağrıldı: kırmızı, yeşil, mavi kareler (y = 0.55 → üstten %22.5)
+  await expect.poll(async () => near(await canvasAt(page, 0.25, 0.225), [255, 51, 51], 10), { timeout: 20_000 }).toBe(true);
+  expect(near(await canvasAt(page, 0.5, 0.225), [51, 255, 51], 10)).toBe(true);
+  expect(near(await canvasAt(page, 0.75, 0.225), [51, 51, 255], 10)).toBe(true);
+  // Kırpma: dikdörtgenin sol yarısı yok, sağ yarısı yeşil
+  expect(near(await canvasAt(page, 0.43, 0.5), bg, 8)).toBe(true);
+  expect(near(await canvasAt(page, 0.57, 0.5), [51, 204, 102], 10)).toBe(true);
+  // Kenar bayrağı: tel kafes dörtgenin sağ kenarı (x = 0.8 → %90) çizilmez, sol kenarı (x = 0.2 → %60) çizilir
+  // 1 px'lik dikey çizgi: konumun ±3 px çevresine bak (kenarlık/yuvarlama kayması)
+  const around = async (fx: number) => {
+    let max = 0;
+    for (let d = -3; d <= 3; d++) max = Math.max(max, ...(await canvasAt(page, fx + d / 800, 0.825)));
+    return max;
+  };
+  expect(await around(0.9)).toBeLessThan(80); // gizli sağ kenar
+  expect(await around(0.6)).toBeGreaterThan(150); // görünen sol kenar
+});

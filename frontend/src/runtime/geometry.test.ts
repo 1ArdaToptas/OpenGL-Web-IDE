@@ -83,6 +83,22 @@ describe("thickSegment", () => {
     expect(thicknessPx).toBeCloseTo(4);
   });
 
+  it("OpenGL kuralı: çizgi yan eksende genişler — 45° çizgi dikey yönde tam 4 px (parallelkenar), uçlar dik değil", () => {
+    // (0,0)→(0.5,0.5), 800x800: x-ana eksen sayılır (|dx| = |dy|) → yalnız y'de ±2 px
+    const tris = thickSegment(v(0, 0), v(0.5, 0.5), 4, [800, 800]);
+    const xs = [...new Set(tris.map((p) => +p[0].toFixed(6)))].sort();
+    expect(xs).toEqual([0, 0.5]); // x hiç kaymaz
+    const ysAt0 = tris.filter((p) => Math.abs(p[0]) < 1e-9).map((p) => (p[1] * 800) / 2);
+    expect(Math.max(...ysAt0) - Math.min(...ysAt0)).toBeCloseTo(4);
+  });
+
+  it("dik çizgi x yönünde genişler", () => {
+    const tris = thickSegment(v(0, -0.5), v(0, 0.5), 6, [600, 600]);
+    const xs = tris.map((p) => (p[0] * 600) / 2);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(6);
+    expect(new Set(tris.map((p) => +p[1].toFixed(6)))).toEqual(new Set([-0.5, 0.5]));
+  });
+
   it("renkleri uçlardan taşır", () => {
     const a: Vertex = [0, 0, 0, 1, 1, 0, 0, 1];
     const b: Vertex = [1, 0, 0, 1, 0, 0, 1, 1];
@@ -149,9 +165,30 @@ describe("stippleDistances (glLineStipple sayacı, piksel)", () => {
     expect(stippleDistances([[a, b], [b, c]], [200, 200], false)).toEqual([[0, 50], [0, 50]]);
   });
 
+  it("çapraz çizgide sayaç ana eksen boyunca piksel sayısıdır (OpenGL: parça başına bir), Öklid uzunluğu değil", () => {
+    const p0 = cv(1, 0, 0), p1 = cv(2, 0.5, 0.5); // 200x200'de 50 px sağa, 50 px yukarı
+    expect(stippleDistances([[p0, p1]], [200, 200], true)).toEqual([[0, 50]]); // 70.7 değil
+  });
+
   it("w ile bölünmüş (NDC) konumu kullanır", () => {
     const far: Vertex = [0, 0, 0, 2, 1, 1, 1, 1];
     const far2: Vertex = [1, 0, 0, 2, 1, 1, 1, 1]; // NDC x = 0.5 → 50 px
     expect(stippleDistances([[far, far2]], [200, 200], true)).toEqual([[0, 50]]);
+  });
+});
+
+describe("glEdgeFlag: tel kafeste gizli kenarlar", () => {
+  const e = (x: number, flag: number): Vertex => [x, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 1, flag];
+  it("bayrağı 0 olan köşeden başlayan kenar çizilmez (GL_POLYGON)", () => {
+    const g = primitiveToGeometry(GL.POLYGON, [e(1, 1), e(2, 0), e(3, 1), e(4, 1)], GL.LINE);
+    expect(g.lines.map(([a, b]) => [a[0], b[0]])).toEqual([[1, 2], [3, 4], [4, 1]]); // 2→3 gizli
+  });
+  it("şerit ve yelpazelerde kenar bayrağı yok sayılır (OpenGL kuralı)", () => {
+    const g = primitiveToGeometry(GL.TRIANGLE_FAN, [e(1, 0), e(2, 0), e(3, 0)], GL.LINE);
+    expect(g.lines).toHaveLength(3);
+  });
+  it("ekler (göz konumu) üçgenlemede korunur", () => {
+    const g = primitiveToGeometry(GL.TRIANGLES, [e(1, 1), e(2, 1), e(3, 1)], GL.FILL, { flat: true });
+    expect(g.triangles[0]).toHaveLength(13);
   });
 });

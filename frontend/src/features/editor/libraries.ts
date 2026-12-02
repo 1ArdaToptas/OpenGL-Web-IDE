@@ -99,7 +99,10 @@ const HEADERS = {
   ...import.meta.glob("../../../../templates/legacy-freeglut/include/**/*.h", { query: "?raw", import: "default", eager: true }),
 } as Record<string, string>;
 const AVAILABLE = new Set(
-  Object.values(HEADERS).flatMap((src) => [...src.matchAll(/\b((?:gl|glu|glut|glfw|glad|aux)[A-Z]\w*)\s*\(/g)].map((m) => m[1])),
+  Object.values(HEADERS)
+    // Yalnız yerel modda derlenen bloklar (#if !defined(__wasm__) … #endif) tarayıcıda yok
+    .map((src) => src.replace(/#if !defined\(__wasm__\)[\s\S]*?#endif/g, ""))
+    .flatMap((src) => [...src.matchAll(/\b((?:gl|glu|glut|glfw|glad|aux)[A-Z]\w*)\s*\(/g)].map((m) => m[1])),
 );
 
 export function isAvailableFunction(name: string): boolean {
@@ -130,12 +133,8 @@ export function closestFunction(name: string): string | null {
 }
 
 const SPECIAL: [RegExp, string][] = [
-  [/^glut(Solid|Wire)/, "hazır 3B şekiller (küre, küp…) tarayıcı sürümünde henüz yok; yerel modda çalışır. Şimdilik şekli glBegin/glEnd ile kendiniz çizin"],
-  [/^gl(Light|Material|Normal)/, "ışık ve malzeme komutları tarayıcı sürümünde henüz yok; yerel modda çalışır. Şimdilik renkleri glColor3f ile verin"],
+  [/^glut(Solid|Wire)/, "bu hazır şekil tarayıcı sürümünde henüz yok (küre, küp ve simit var: glutSolidSphere, glutSolidCube, glutSolidTorus); yerel modda çalışır"],
   [/^glTexCoord/, "eski tarz doku (resim kaplama) tarayıcı sürümünde henüz yok; yerel modda çalışır"],
-  [/^glutSpecialFunc$/, "ok tuşları desteklenmiyor; harf tuşları için glutKeyboardFunc kullanın (ör. w, a, s, d)"],
-  [/^glRect/, "dikdörtgen için glBegin(GL_QUADS) ile dört köşeyi glVertex2f ile verin"],
-  [/^(gluLookAt|glFrustum)$/, "henüz yok; kamerayı gluPerspective ile açıp glTranslatef/glRotatef ile konumlayın"],
   [/^aux(RGB|DIB)ImageLoad/, "resim yükleme (GLAUX) bu IDE'de yok; dokuyu kod içinde bir dizi olarak tanımlayın"],
   [/^auxDrawStr/, "ekrana yazı yazma (GLAUX) bu IDE'de yok"],
   [/^aux(Solid|Wire)(Teapot|Icosahedron|Dodecahedron)$/, "bu hazır şekil tarayıcı sürümünde yok; yerel modda çalışır"],

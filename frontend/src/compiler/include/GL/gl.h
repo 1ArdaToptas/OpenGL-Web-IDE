@@ -68,6 +68,63 @@ typedef void GLvoid;
 #define GL_SMOOTH 0x1D01
 #define GL_LINE_STIPPLE 0x0B24
 
+/* Işık ve malzeme */
+#define GL_LIGHTING 0x0B50
+#define GL_LIGHT0 0x4000
+#define GL_LIGHT1 0x4001
+#define GL_LIGHT2 0x4002
+#define GL_LIGHT3 0x4003
+#define GL_LIGHT4 0x4004
+#define GL_LIGHT5 0x4005
+#define GL_LIGHT6 0x4006
+#define GL_LIGHT7 0x4007
+#define GL_AMBIENT 0x1200
+#define GL_DIFFUSE 0x1201
+#define GL_SPECULAR 0x1202
+#define GL_POSITION 0x1203
+#define GL_SPOT_DIRECTION 0x1204
+#define GL_SPOT_EXPONENT 0x1205
+#define GL_SPOT_CUTOFF 0x1206
+#define GL_CONSTANT_ATTENUATION 0x1207
+#define GL_LINEAR_ATTENUATION 0x1208
+#define GL_QUADRATIC_ATTENUATION 0x1209
+#define GL_EMISSION 0x1600
+#define GL_SHININESS 0x1601
+#define GL_AMBIENT_AND_DIFFUSE 0x1602
+#define GL_COLOR_MATERIAL 0x0B57
+#define GL_LIGHT_MODEL_LOCAL_VIEWER 0x0B51
+#define GL_LIGHT_MODEL_TWO_SIDE 0x0B52
+#define GL_LIGHT_MODEL_AMBIENT 0x0B53
+#define GL_NORMALIZE 0x0BA1
+#define GL_RESCALE_NORMAL 0x803A
+
+/* Display list */
+#define GL_COMPILE 0x1300
+#define GL_COMPILE_AND_EXECUTE 0x1301
+
+/* Kırpma, desen, yüz ayıklama, derinlik */
+#define GL_CLIP_PLANE0 0x3000
+#define GL_CLIP_PLANE1 0x3001
+#define GL_CLIP_PLANE2 0x3002
+#define GL_CLIP_PLANE3 0x3003
+#define GL_CLIP_PLANE4 0x3004
+#define GL_CLIP_PLANE5 0x3005
+#define GL_POLYGON_STIPPLE 0x0B42
+#define GL_CULL_FACE 0x0B44
+#define GL_CW 0x0900
+#define GL_CCW 0x0901
+#define GL_NEVER 0x0200
+#define GL_LESS 0x0201
+#define GL_EQUAL 0x0202
+#define GL_LEQUAL 0x0203
+#define GL_GREATER 0x0204
+#define GL_NOTEQUAL 0x0205
+#define GL_GEQUAL 0x0206
+#define GL_ALWAYS 0x0207
+#define GL_POINT_SMOOTH 0x0B10
+#define GL_LINE_SMOOTH 0x0B20
+#define GL_POLYGON_SMOOTH 0x0B41
+
 /* glGet / glGetString / glReadPixels */
 #define GL_VIEWPORT 0x0BA2
 #define GL_VENDOR 0x1F00
@@ -85,9 +142,36 @@ void glEnd(void);
 void glVertex2f(GLfloat x, GLfloat y);
 void glVertex3f(GLfloat x, GLfloat y, GLfloat z);
 void glVertex2i(GLint x, GLint y);
+void glVertex2d(GLdouble x, GLdouble y);
+void glVertex2s(GLshort x, GLshort y);
+void glVertex3d(GLdouble x, GLdouble y, GLdouble z);
+void glVertex3i(GLint x, GLint y, GLint z);
+void glVertex4f(GLfloat x, GLfloat y, GLfloat z, GLfloat w);
+void glVertex2fv(const GLfloat *v);
+void glVertex3fv(const GLfloat *v);
+void glVertex2dv(const GLdouble *v);
+void glVertex3dv(const GLdouble *v);
+void glVertex2iv(const GLint *v);
+void glVertex3iv(const GLint *v);
+void glNormal3f(GLfloat nx, GLfloat ny, GLfloat nz);
+void glNormal3d(GLdouble nx, GLdouble ny, GLdouble nz);
+void glNormal3fv(const GLfloat *v);
+void glNormal3dv(const GLdouble *v);
+void glEdgeFlag(GLboolean flag);
+void glEdgeFlagv(const GLboolean *flag);
 void glColor3f(GLfloat r, GLfloat g, GLfloat b);
 void glColor4f(GLfloat r, GLfloat g, GLfloat b, GLfloat a);
 void glColor3ub(GLubyte r, GLubyte g, GLubyte b);
+void glColor4ub(GLubyte r, GLubyte g, GLubyte b, GLubyte a);
+void glColor3d(GLdouble r, GLdouble g, GLdouble b);
+void glColor4d(GLdouble r, GLdouble g, GLdouble b, GLdouble a);
+void glColor3fv(const GLfloat *v);
+void glColor4fv(const GLfloat *v);
+void glColor3dv(const GLdouble *v);
+void glRectf(GLfloat x1, GLfloat y1, GLfloat x2, GLfloat y2);
+void glRectd(GLdouble x1, GLdouble y1, GLdouble x2, GLdouble y2);
+void glRecti(GLint x1, GLint y1, GLint x2, GLint y2);
+void glRectfv(const GLfloat *v1, const GLfloat *v2);
 
 void glClear(GLbitfield mask);
 void glClearColor(GLclampf r, GLclampf g, GLclampf b, GLclampf a);
@@ -103,6 +187,14 @@ void glTranslatef(GLfloat x, GLfloat y, GLfloat z);
 void glRotatef(GLfloat angle, GLfloat x, GLfloat y, GLfloat z);
 void glScalef(GLfloat x, GLfloat y, GLfloat z);
 void glOrtho(GLdouble left, GLdouble right, GLdouble bottom, GLdouble top, GLdouble near, GLdouble far);
+void glFrustum(GLdouble left, GLdouble right, GLdouble bottom, GLdouble top, GLdouble near, GLdouble far);
+void glTranslated(GLdouble x, GLdouble y, GLdouble z);
+void glRotated(GLdouble angle, GLdouble x, GLdouble y, GLdouble z);
+void glScaled(GLdouble x, GLdouble y, GLdouble z);
+void glLoadMatrixf(const GLfloat *m);
+void glLoadMatrixd(const GLdouble *m);
+void glMultMatrixf(const GLfloat *m);
+void glMultMatrixd(const GLdouble *m);
 
 void glLineWidth(GLfloat width);
 void glPointSize(GLfloat size);
@@ -110,6 +202,32 @@ void glPolygonMode(GLenum face, GLenum mode);
 void glEnable(GLenum cap);
 void glDisable(GLenum cap);
 void glBlendFunc(GLenum sfactor, GLenum dfactor);
+void glClearDepth(GLclampd depth);
+void glDepthFunc(GLenum func);
+void glCullFace(GLenum mode);
+void glFrontFace(GLenum mode);
+void glPolygonStipple(const GLubyte *mask);
+void glClipPlane(GLenum plane, const GLdouble *equation);
+
+void glLightf(GLenum light, GLenum pname, GLfloat param);
+void glLighti(GLenum light, GLenum pname, GLint param);
+void glLightfv(GLenum light, GLenum pname, const GLfloat *params);
+void glLightiv(GLenum light, GLenum pname, const GLint *params);
+void glLightModelf(GLenum pname, GLfloat param);
+void glLightModeli(GLenum pname, GLint param);
+void glLightModelfv(GLenum pname, const GLfloat *params);
+void glMaterialf(GLenum face, GLenum pname, GLfloat param);
+void glMateriali(GLenum face, GLenum pname, GLint param);
+void glMaterialfv(GLenum face, GLenum pname, const GLfloat *params);
+void glMaterialiv(GLenum face, GLenum pname, const GLint *params);
+void glColorMaterial(GLenum face, GLenum mode);
+
+GLuint glGenLists(GLsizei range);
+void glNewList(GLuint list, GLenum mode);
+void glEndList(void);
+void glCallList(GLuint list);
+void glDeleteLists(GLuint list, GLsizei range);
+GLboolean glIsList(GLuint list);
 void glShadeModel(GLenum mode);
 void glLineStipple(GLint factor, GLushort pattern);
 

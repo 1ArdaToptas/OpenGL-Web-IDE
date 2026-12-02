@@ -5,6 +5,15 @@
 
 export class MainLoopStarted extends Error {}
 
+/** KeyboardEvent.key → ASCII (glutKeyboardFunc) */
+const NAMED_ASCII: Record<string, number> = { Escape: 27, Enter: 13, Backspace: 8, Tab: 9, Delete: 127 };
+/** KeyboardEvent.key → GLUT_KEY_* (glutSpecialFunc) */
+const SPECIAL_KEYS: Record<string, number> = {
+  ...Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`F${i + 1}`, i + 1])),
+  ArrowLeft: 100, ArrowUp: 101, ArrowRight: 102, ArrowDown: 103, PageUp: 104, PageDown: 105, Home: 106, End: 107,
+  Insert: 108,
+};
+
 /** Ana iş parçacığından gelen girdi; key/keyup tarayıcı `KeyboardEvent.key` değerini taşır, state: 0 bas, 1 bırak. */
 export type InputEvent =
   | { type: "key" | "keyup"; key: string; x: number; y: number }
@@ -31,10 +40,12 @@ const GLUT_WINDOW_WIDTH = 0x66;
 const GLUT_WINDOW_HEIGHT = 0x67;
 const GLUT_ELAPSED_TIME = 0x2bc;
 
-type Callback = "display" | "reshape" | "idle" | "keyboard" | "mouse";
+type Callback = "display" | "reshape" | "idle" | "keyboard" | "mouse" | "special" | "motion" | "passive";
 
 export class Glut {
   private cb: Partial<Record<Callback, number>> = {};
+  private sizeSet = false;
+  private buttons = new Set<number>(); // basılı fare tuşları (glutMotionFunc ile glutPassiveMotionFunc ayrımı)
   private timers = new Set<ReturnType<typeof setTimeout>>();
   private frame = 0;
   private redisplay = false;
@@ -87,9 +98,19 @@ export class Glut {
 
   /** Ana iş parçacığından gelen klavye/fare olayı (pencere koordinatlarında). */
   input(e: InputEvent) {
-    // glutKeyboardFunc yalnızca yazdırılabilir karakterleri alır (özel tuşlar glutSpecialFunc ile — taklit edilmedi)
-    if (e.type === "key" && e.key.length === 1) this.call(this.cb.keyboard, e.key.charCodeAt(0) & 0xff, e.x, e.y);
-    else if (e.type === "mouse") this.call(this.cb.mouse, e.button, e.state, e.x, e.y);
+    if (e.type === "key") {
+      // Yazdırılabilir karakterler ve ASCII kodu olan adlı tuşlar (Esc = 27 …) glutKeyboardFunc'a,
+      // ok/F/sayfa tuşları GLUT_KEY_* koduyla glutSpecialFunc'a
+      const ascii = e.key.length === 1 ? e.key.charCodeAt(0) & 0xff : NAMED_ASCII[e.key];
+      if (ascii !== undefined) this.call(this.cb.keyboard, ascii, e.x, e.y);
+      else if (e.key in SPECIAL_KEYS) this.call(this.cb.special, SPECIAL_KEYS[e.key], e.x, e.y);
+    } else if (e.type === "mouse") {
+      if (e.state === 0) this.buttons.add(e.button);
+      else this.buttons.delete(e.button);
+      this.call(this.cb.mouse, e.button, e.state, e.x, e.y);
+    } else if (e.type === "move") {
+      this.call(this.buttons.size ? this.cb.motion : this.cb.passive, e.x, e.y);
+    }
   }
 
   stop() {
@@ -111,11 +132,18 @@ export class Glut {
       glutInitContextProfile: noop,
       glutSetOption: noop,
       glutInitWindowSize: (w: number, h: number) => {
+        this.sizeSet = true;
         this.surface.width = w;
         this.surface.height = h;
         this.o.onResize(w, h);
       },
       glutCreateWindow: (titlePtr: number) => {
+        // FreeGLUT'un varsayılan pencere boyutu 300x300 (glutInitWindowSize çağrılmadıysa)
+        if (!this.sizeSet) {
+          this.surface.width = 300;
+          this.surface.height = 300;
+          this.o.onResize(300, 300);
+        }
         this.o.onTitle(this.string(titlePtr));
         this.window = 1;
         return 1;
@@ -131,6 +159,9 @@ export class Glut {
       glutIdleFunc: (fn: number) => void (this.cb.idle = fn),
       glutKeyboardFunc: (fn: number) => void (this.cb.keyboard = fn),
       glutMouseFunc: (fn: number) => void (this.cb.mouse = fn),
+      glutSpecialFunc: (fn: number) => void (this.cb.special = fn),
+      glutMotionFunc: (fn: number) => void (this.cb.motion = fn),
+      glutPassiveMotionFunc: (fn: number) => void (this.cb.passive = fn),
       glutTimerFunc: (ms: number, fn: number, value: number) => {
         const t = setTimeout(() => {
           this.timers.delete(t);

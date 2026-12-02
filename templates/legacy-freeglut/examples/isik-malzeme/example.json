@@ -1,0 +1,5 @@
+{
+  "title": "Işık ve malzeme",
+  "description": "glLightfv, glMaterialfv, glNormal, gluLookAt ve hazır şekiller: glutSolidSphere, glutSolidTorus, glutWireCube.",
+  "kind": "statik"
+}

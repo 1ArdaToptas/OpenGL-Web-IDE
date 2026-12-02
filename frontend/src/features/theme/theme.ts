@@ -40,6 +40,20 @@ export function applyTheme(id: ThemeId): void {
   document.documentElement.dataset.theme = id;
 }
 
+/** Terminal (xterm) renkleri — index.css'teki --color-bg / --color-fg ile aynı. CSS'ten okunmaz: React çocuk
+ *  bileşenin etkisini ebeveynden (data-theme'i değiştiren) önce çalıştırır, terminal bir önceki temada kalırdı. */
+export function terminalColors(id: ThemeId): Record<string, string> {
+  if (id !== "sakura") return { background: "#0f172a", foreground: "#f8fafc" };
+  // Açık zeminde xterm'in varsayılan ANSI renkleri soluk kalır: temanın ölçülmüş (≥ 4.5:1) renkleri
+  return {
+    background: "#fff4f8", foreground: "#3d0f27", cursor: "#c2185b", selectionBackground: "#f6c1d8",
+    black: "#3d0f27", red: "#a8102a", green: "#0f6a2c", yellow: "#8c4a00", blue: "#08588c", magenta: "#b4136b",
+    cyan: "#00695c", white: "#7a3558",
+    brightBlack: "#7a3558", brightRed: "#a8102a", brightGreen: "#0f6a2c", brightYellow: "#8c4a00", brightBlue: "#08588c",
+    brightMagenta: "#b4136b", brightCyan: "#00695c", brightWhite: "#3d0f27",
+  };
+}
+
 export function monacoTheme(id: ThemeId): string {
   return id === "sakura" ? "oglide-sakura" : "oglide-dark";
 }

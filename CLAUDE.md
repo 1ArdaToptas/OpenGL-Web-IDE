@@ -8,6 +8,7 @@ Durum: **Faz 10 sürüyor: kurulumsuz tarayıcı modu iki profilde çalışıyor
 - `docs/REQUIREMENTS.md` gereksinimler · `docs/ARCHITECTURE.md` mimari · `docs/DECISIONS.md` kararlar (ADR)
 - `docs/ROADMAP.md` fazlar · `docs/TASKS.md` görevler + ilerleme kaydı · `docs/TEST-PLAN.md` testler
 - `docs/SECURITY-REVIEW.md` tehdit modeli, bulgular, kabul edilen riskler · `README.md` kullanıcı kurulumu
+- ZIP ders arşivi: `docs/ZIP-OPENGL-INVENTORY.md` · `PROJECT-SUPPORT-MATRIX.md` · `MISSING-FEATURES.md` · `IMPLEMENTATION-REPORT.md` · `OPENGL-TEST-REPORT.md`
 
 ## Yapı (planlanan)
 

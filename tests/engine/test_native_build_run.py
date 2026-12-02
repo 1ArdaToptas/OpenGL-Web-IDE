@@ -99,6 +99,8 @@ EXAMPLE_REFERENCE = {
     ("legacy", "donen-ucgen"): (69, 70, 116),  # dönen üçgenin (dönüşten bağımsız) merkezi
     ("legacy", "cizgi-deseni"): (0, 0, 255),  # GL_FLAT: üçgen son köşesinin (mavi) rengiyle
     ("legacy", "glaux"): (255, 204, 0),  # GLAUX katmanı: ortadaki dolu küre
+    ("legacy", "isik-malzeme"): (178, 45, 45),  # ışıklı kırmızı küre (GL_LIGHT0 + malzeme)
+    ("legacy", "liste-kirpma-desen"): (51, 204, 102),  # kırpılmış dikdörtgenin sağ yarısı
 }
 
 

@@ -31,13 +31,17 @@ function fakeCanvas() {
     addEventListener: (t: string, f: EventListener) => listeners.set(t, f),
     removeEventListener: (t: string) => listeners.delete(t),
     focus: () => {},
+    style: {} as Record<string, string>,
   };
   return { canvas: canvas as unknown as HTMLCanvasElement, listeners, offscreen };
 }
 
+let lastCanvas: HTMLCanvasElement;
+
 function setup(over: Partial<ConstructorParameters<typeof ProgramRunner>[0]> = {}) {
   const worker = new FakeWorker();
   const { canvas, listeners, offscreen } = fakeCanvas();
+  lastCanvas = canvas;
   const onOutput = vi.fn();
   const onExit = vi.fn<(r: RunResult) => void>();
   const onTitle = vi.fn();
@@ -54,6 +58,26 @@ beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
 describe("ProgramRunner", () => {
+  it("program pencere boyutunu değiştirince sayfadaki tuval de o boyutta, en-boy oranı korunarak gösterilir", () => {
+    const { worker } = setup();
+    worker.emit({ type: "size", width: 300, height: 200 });
+    const style = (lastCanvas as unknown as { style: Record<string, string> }).style;
+    expect([style.width, style.height]).toEqual(["300px", "200px"]);
+    // kenarlık genişliğe eklenmeli: border-box'ta 300px içine kenarlık da girer, görüntü küçülüp bulanıklaşır
+    expect(style.boxSizing).toBe("content-box");
+  });
+
+  it("panel pencereden küçükse iki boyut birlikte küçülür (görüntü ezilmez), büyütülmez", () => {
+    const { worker } = setup();
+    (lastCanvas as unknown as { parentElement: unknown }).parentElement = { clientWidth: 1000, clientHeight: 102 };
+    worker.emit({ type: "size", width: 500, height: 500 });
+    const style = (lastCanvas as unknown as { style: Record<string, string> }).style;
+    expect([style.width, style.height]).toEqual(["100px", "100px"]); // 102 - 2 px kenarlık
+    (lastCanvas as unknown as { parentElement: unknown }).parentElement = { clientWidth: 4000, clientHeight: 4000 };
+    worker.emit({ type: "size", width: 500, height: 250 });
+    expect([style.width, style.height]).toEqual(["500px", "250px"]);
+  });
+
   it("OffscreenCanvas desteklenmiyorsa boş ekranda kalmaz: açık hata ile biter", () => {
     const worker = new FakeWorker();
     const { canvas } = fakeCanvas();

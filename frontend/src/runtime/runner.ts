@@ -47,6 +47,7 @@ export class ProgramRunner {
   private size: [number, number];
   private lastMouse: [number, number] = [0, 0];
   private listeners: [string, EventListener][] = [];
+  private resizeObserver: ResizeObserver | null = null;
   private readonly encoder = new TextEncoder();
 
   constructor(private o: Options) {
@@ -82,7 +83,10 @@ export class ProgramRunner {
     if (this.finished) return;
     if (m.type === "stdout" || m.type === "stderr") this.output(m.type, m.text);
     else if (m.type === "title") this.o.onTitle?.(m.text);
-    else if (m.type === "size") this.size = [m.width, m.height];
+    else if (m.type === "size") {
+      this.size = [m.width, m.height];
+      this.fit();
+    }
     else if (m.type === "exit") this.finish(m.code, m.reason);
     else if (m.type === "error") {
       this.output("stderr", `\nÇalışma hatası: ${m.message}\n`);
@@ -105,9 +109,31 @@ export class ProgramRunner {
     if (text) this.o.onOutput(stream, text);
   }
 
+  /**
+   * Aktarılmış tuvalin width/height özniteliği değiştirilemez; görüntü sayfada eski boyuta gerilirdi. Tuvali program
+   * penceresinin boyutunda gösterir; panel küçükse iki boyutu birlikte küçültür (ezilmez), hiç büyütmez.
+   */
+  private fit() {
+    const st = this.o.canvas.style;
+    if (!st) return;
+    const [w, h] = this.size;
+    const parent = this.o.canvas.parentElement;
+    const border = 2; // 1 px kenarlık × 2
+    const scale = parent ? Math.min(1, (parent.clientWidth - border) / w, (parent.clientHeight - border) / h) : 1;
+    const k = scale > 0 ? scale : 1;
+    Object.assign(st, {
+      boxSizing: "content-box",
+      width: `${Math.floor(w * k)}px`,
+      height: `${Math.floor(h * k)}px`,
+      maxWidth: "none",
+      maxHeight: "none",
+    });
+  }
+
   private finish(code: number, reason: RunResult["reason"]) {
     if (this.finished) return;
     this.finished = true;
+    this.resizeObserver?.disconnect();
     if (this.timer) clearTimeout(this.timer);
     this.worker?.terminate();
     for (const [type, fn] of this.listeners) this.o.canvas.removeEventListener(type, fn);
@@ -135,6 +161,12 @@ export class ProgramRunner {
   }
 
   private listen() {
+    // Panel boyutu değişince (bölücü, pencere) tuvali yeniden sığdır
+    const parent = this.o.canvas.parentElement;
+    if (parent && typeof ResizeObserver !== "undefined") {
+      this.resizeObserver = new ResizeObserver(() => this.fit());
+      this.resizeObserver.observe(parent);
+    }
     const on = (type: string, fn: (e: Event) => void) => {
       this.o.canvas.addEventListener(type, fn);
       this.listeners.push([type, fn]);

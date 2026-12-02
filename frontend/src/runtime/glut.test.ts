@@ -46,6 +46,20 @@ describe("Glut", () => {
     expect(onResize).toHaveBeenCalledWith(800, 600);
   });
 
+  it("glutInitWindowSize çağrılmadıysa pencere FreeGLUT gibi 300x300 açılır", () => {
+    const { api, surface, onResize } = setup();
+    api.glutCreateWindow(0);
+    expect([surface.width, surface.height]).toEqual([300, 300]);
+    expect(onResize).toHaveBeenCalledWith(300, 300);
+  });
+
+  it("glutInitWindowSize verildiyse o boyut kalır", () => {
+    const { api, surface } = setup();
+    api.glutInitWindowSize(640, 480);
+    api.glutCreateWindow(0);
+    expect([surface.width, surface.height]).toEqual([640, 480]);
+  });
+
   it("glutCreateWindow başlığı C dizesinden okur", () => {
     const { api, memory, onTitle } = setup();
     new Uint8Array(memory.buffer).set(new TextEncoder().encode("Başlık\0"), 64);
@@ -108,6 +122,40 @@ describe("Glut", () => {
     glut.input({ type: "key", key: "r", x: 10, y: 20 });
     expect(fns.get(5)).toHaveBeenCalledWith(0, 0, 10, 20);
     expect(fns.get(4)).toHaveBeenCalledWith("r".charCodeAt(0), 10, 20);
+  });
+
+  it("Esc, Enter gibi adlı tuşlar ASCII koduyla glutKeyboardFunc'a gider (case 27: exit)", () => {
+    const { glut, api, fn, fns } = setup();
+    api.glutKeyboardFunc(fn(4));
+    expect(() => api.glutMainLoop()).toThrow(MainLoopStarted);
+    glut.input({ type: "key", key: "Escape", x: 1, y: 2 });
+    glut.input({ type: "key", key: "Enter", x: 1, y: 2 });
+    expect(fns.get(4)).toHaveBeenNthCalledWith(1, 27, 1, 2);
+    expect(fns.get(4)).toHaveBeenNthCalledWith(2, 13, 1, 2);
+  });
+
+  it("ok ve F tuşları glutSpecialFunc'a GLUT_KEY_* koduyla gider", () => {
+    const { glut, api, fn, fns } = setup();
+    api.glutSpecialFunc(fn(6));
+    expect(() => api.glutMainLoop()).toThrow(MainLoopStarted);
+    for (const key of ["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown", "F1", "PageUp", "Home"]) {
+      glut.input({ type: "key", key, x: 3, y: 4 });
+    }
+    expect(fns.get(6)!.mock.calls.map((c) => c[0])).toEqual([100, 101, 102, 103, 1, 104, 106]);
+  });
+
+  it("fare hareketi: tuş basılıyken glutMotionFunc, değilken glutPassiveMotionFunc", () => {
+    const { glut, api, fn, fns } = setup();
+    api.glutMotionFunc(fn(7));
+    api.glutPassiveMotionFunc(fn(8));
+    expect(() => api.glutMainLoop()).toThrow(MainLoopStarted);
+    glut.input({ type: "move", x: 5, y: 6 });
+    glut.input({ type: "mouse", button: 0, state: 0, x: 5, y: 6 });
+    glut.input({ type: "move", x: 7, y: 8 });
+    glut.input({ type: "mouse", button: 0, state: 1, x: 7, y: 8 });
+    glut.input({ type: "move", x: 9, y: 9 });
+    expect(fns.get(7)).toHaveBeenCalledExactlyOnceWith(7, 8);
+    expect(fns.get(8)!.mock.calls).toEqual([[5, 6], [9, 9]]);
   });
 
   it("geri çağırmadaki hata döngüyü bildirir", () => {

@@ -47,7 +47,7 @@ describe("ProblemsList", () => {
   });
 
   it("yerel modda açıklamalar gerçek kütüphanelere göre", () => {
-    const d = [{ file: "src/main.c", line: 1, col: 1, severity: "error" as const, message: "call to undeclared function 'glutSolidSphere'" }];
+    const d = [{ file: "src/main.c", line: 1, col: 1, severity: "error" as const, message: "call to undeclared function 'glutSolidTeapot'" }];
     const { unmount } = render(<ProblemsList items={d} onGoto={() => {}} web />);
     expect(screen.getByText(/yerel modda çalışır/)).toBeInTheDocument();
     unmount();

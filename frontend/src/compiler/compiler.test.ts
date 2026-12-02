@@ -18,6 +18,8 @@ describe("compileArgs", () => {
     expect(args).toContain("-std=c++20");
     expect(args).toContain("-O2");
     expect(args).toContain("-fno-exceptions"); // WASI'de istisna desteği yok
+    // g++ (yerel mod) {} içinde double→float daraltmayı uyarı sayar; clang hata sayar: aynı davranış için uyarı
+    expect(args).toContain("-Wno-error=c++11-narrowing");
   });
 
   it("uyarı seviyesi beyaz listeden", () => {

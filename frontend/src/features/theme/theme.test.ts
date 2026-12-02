@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { THEMES, applyTheme, loadTheme, monacoTheme, saveTheme } from "./theme";
+import { THEMES, applyTheme, loadTheme, monacoTheme, saveTheme, terminalColors } from "./theme";
 
 const memory = () => {
   const m = new Map<string, string>();
@@ -33,5 +33,12 @@ describe("temalar", () => {
     applyTheme("standart");
     expect(document.documentElement.dataset.theme).toBe("standart");
     expect(monacoTheme("standart")).toBe("oglide-dark");
+  });
+});
+
+describe("terminalColors (DOM sırasına bağlı değil)", () => {
+  it("terminal renkleri temanın kendi değerlerinden gelir", () => {
+    expect(terminalColors("standart")).toEqual({ background: "#0f172a", foreground: "#f8fafc" });
+    expect(terminalColors("sakura")).toMatchObject({ background: "#fff4f8", foreground: "#3d0f27", cyan: "#00695c" });
   });
 });

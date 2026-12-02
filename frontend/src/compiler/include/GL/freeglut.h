@@ -2,6 +2,8 @@
  * glutMainLoop() geri dönmez gibi davranır; olay döngüsünü tarayıcı yürütür (runtime/glut.js). */
 #ifndef OGLIDE_FREEGLUT_H
 #define OGLIDE_FREEGLUT_H
+/* Gerçek FreeGLUT, Windows'ta windows.h'ı da ekler (Sleep vb. oradan gelir): aynı davranış */
+#include <windows.h>
 #include <GL/gl.h>
 #include <GL/glu.h>
 
@@ -19,6 +21,28 @@ extern "C" {
 #define GLUT_MIDDLE_BUTTON 0x0001
 #define GLUT_RIGHT_BUTTON 0x0002
 #define GLUT_DOWN 0x0000
+/* glutSpecialFunc tuş kodları */
+#define GLUT_KEY_F1 0x0001
+#define GLUT_KEY_F2 0x0002
+#define GLUT_KEY_F3 0x0003
+#define GLUT_KEY_F4 0x0004
+#define GLUT_KEY_F5 0x0005
+#define GLUT_KEY_F6 0x0006
+#define GLUT_KEY_F7 0x0007
+#define GLUT_KEY_F8 0x0008
+#define GLUT_KEY_F9 0x0009
+#define GLUT_KEY_F10 0x000A
+#define GLUT_KEY_F11 0x000B
+#define GLUT_KEY_F12 0x000C
+#define GLUT_KEY_LEFT 0x0064
+#define GLUT_KEY_UP 0x0065
+#define GLUT_KEY_RIGHT 0x0066
+#define GLUT_KEY_DOWN 0x0067
+#define GLUT_KEY_PAGE_UP 0x0068
+#define GLUT_KEY_PAGE_DOWN 0x0069
+#define GLUT_KEY_HOME 0x006A
+#define GLUT_KEY_END 0x006B
+#define GLUT_KEY_INSERT 0x006C
 #define GLUT_UP 0x0001
 
 #define GLUT_ACTION_ON_WINDOW_CLOSE 0x01F9
@@ -49,6 +73,17 @@ void glutTimerFunc(unsigned int msecs, void (*callback)(int value), int value);
 void glutIdleFunc(void (*callback)(void));
 void glutKeyboardFunc(void (*callback)(unsigned char key, int x, int y));
 void glutMouseFunc(void (*callback)(int button, int state, int x, int y));
+void glutSpecialFunc(void (*callback)(int key, int x, int y));
+void glutMotionFunc(void (*callback)(int x, int y));
+void glutPassiveMotionFunc(void (*callback)(int x, int y));
+
+/* Hazır 3B şekiller (FreeGLUT 3.0 ile aynı üçgenleme) */
+void glutSolidSphere(GLdouble radius, GLint slices, GLint stacks);
+void glutWireSphere(GLdouble radius, GLint slices, GLint stacks);
+void glutSolidCube(GLdouble size);
+void glutWireCube(GLdouble size);
+void glutSolidTorus(GLdouble innerRadius, GLdouble outerRadius, GLint sides, GLint rings);
+void glutWireTorus(GLdouble innerRadius, GLdouble outerRadius, GLint sides, GLint rings);
 
 void glutPostRedisplay(void);
 void glutSwapBuffers(void);
