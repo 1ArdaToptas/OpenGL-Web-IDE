@@ -4,12 +4,15 @@ import { App } from "./App";
 import { BrowserCompiler } from "./compiler/compiler";
 import { createProgressStore } from "./features/toolbar/DownloadStatus";
 import "./index.css";
+import { applyTheme, loadTheme } from "./features/theme/theme";
 import { takeTokenFromLocation } from "./lib/token";
 import { ProgramRunner } from "./runtime/runner";
 import { BrowserIde } from "./web/browserIde";
 import { WEB_EXAMPLES } from "./web/examples";
 import { IdbStore, MemoryStore } from "./web/store";
 import { browserSupport, supportMessage } from "./web/support";
+
+applyTheme(loadTheme()); // ilk boyamadan önce: sakura seçiliyse koyu tema yanıp sönmesin
 
 // Token yalnızca bellekte tutulur (ADR-016); adres çubuğundan hemen silinir.
 const token = takeTokenFromLocation(window.location, window.history);

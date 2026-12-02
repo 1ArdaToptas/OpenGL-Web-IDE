@@ -9,9 +9,14 @@ export interface TerminalHandle {
 
 const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
-export function TerminalPane({ ref }: { ref: Ref<TerminalHandle> }) {
+export function TerminalPane({ ref, theme }: { ref: Ref<TerminalHandle>; theme?: string }) {
   const host = useRef<HTMLDivElement>(null);
   const term = useRef<Terminal | null>(null);
+
+  // Tema değişince (data-theme) terminal renklerini yeni değişkenlerden al
+  useEffect(() => {
+    if (term.current) term.current.options.theme = { background: token("--color-bg"), foreground: token("--color-fg") };
+  }, [theme]);
 
   useEffect(() => {
     const t = new Terminal({

@@ -1,63 +1,84 @@
 import { describe, expect, it } from "vitest";
-import { describeTurkish, translateMessage } from "./turkish";
+import { describeTurkish, explain, translateMessage } from "./turkish";
 
-describe("translateMessage: clang (tarayıcı modu) ve gcc (yerel mod) iletileri", () => {
+const web = { web: true };
+
+describe("explain: herkesin anlayacağı açıklama + nasıl düzeltilir", () => {
   it.each([
-    // clang
-    ["use of undeclared identifier 'x'", "Tanımlanmamış ad kullanıldı: 'x'"],
-    [
-      "use of undeclared identifier 'cizz'; did you mean 'ciz'?",
-      "Tanımlanmamış ad kullanıldı: 'cizz' — bunu mu demek istediniz: 'ciz'?",
-    ],
-    [
-      "call to undeclared function 'glBegn'; ISO C99 and later do not support implicit function declarations",
-      "Bildirilmemiş fonksiyon çağrıldı: 'glBegn' (C99 ve sonrası, bildirilmeden çağrılan fonksiyona izin vermez; başlık dosyası veya yazım hatası?)",
-    ],
-    ["expected ';' after expression", "İfadeden sonra ';' bekleniyordu"],
-    ["expected ';' after return statement", "return ifadesinden sonra ';' bekleniyordu"],
-    ["expected ';' after top level declarator", "Bildirimden sonra ';' bekleniyordu"],
-    ["expected expression", "Burada bir ifade bekleniyordu"],
-    ["expected '}'", "'}' bekleniyordu"],
-    ["unused variable 'a' [-Wunused-variable]", "Kullanılmayan değişken: 'a' [-Wunused-variable]"],
-    ["'GL/glu2.h' file not found", "Dosya bulunamadı: 'GL/glu2.h'"],
-    ["too few arguments to function call, expected 2, have 1", "Fonksiyona çok az argüman verildi (beklenen 2, verilen 1)"],
-    ["too many arguments to function call, expected 0, have 1", "Fonksiyona çok fazla argüman verildi (beklenen 0, verilen 1)"],
-    ["redefinition of 'ciz'", "Yeniden tanımlama: 'ciz' zaten tanımlı"],
-    ["unknown type name 'Glint'", "Bilinmeyen tür adı: 'Glint'"],
-    ["undefined symbol: oglide_yok", "Tanımsız sembol (bağlama hatası): oglide_yok — bildirildi ama hiçbir yerde tanımlanmadı"],
-    ["non-void function does not return a value [-Wreturn-type]", "Değer döndürmesi gereken fonksiyon değer döndürmüyor [-Wreturn-type]"],
-    // gcc (düz ve tipografik tırnaklarla)
-    ["'x' undeclared (first use in this function)", "Tanımlanmamış ad: 'x' (bu fonksiyonda ilk kullanım)"],
-    ["‘x’ undeclared (first use in this function)", "Tanımlanmamış ad: ‘x’ (bu fonksiyonda ilk kullanım)"],
-    [
-      "implicit declaration of function 'glBegn'; did you mean 'glBegin'? [-Wimplicit-function-declaration]",
-      "Fonksiyon bildirilmeden kullanıldı: 'glBegn' — bunu mu demek istediniz: 'glBegin'? [-Wimplicit-function-declaration]",
-    ],
-    ["expected ';' before 'glEnd'", "'glEnd' öncesinde ';' bekleniyordu"],
-    ["expected ';' before '}' token", "'}' öncesinde ';' bekleniyordu"],
-    ["expected expression before ';' token", "';' öncesinde bir ifade bekleniyordu"],
-    ["expected identifier or '(' before '{' token", "'{' öncesinde ad veya '(' bekleniyordu"],
-    ["undefined reference to `oglide_yok'", "Tanımsız başvuru (bağlama hatası): `oglide_yok' — bildirildi ama hiçbir yerde tanımlanmadı"],
-    ["too few arguments to function 'f'", "Fonksiyona çok az argüman verildi: 'f'"],
-    ["GL/glu2.h: No such file or directory", "Dosya bulunamadı: GL/glu2.h"],
-    ["conflicting types for 'ciz'; have 'int(void)'", "Çakışan türler: 'ciz' farklı türle yeniden bildirildi (şimdiki: 'int(void)')"],
-    ["control reaches end of non-void function [-Wreturn-type]", "Değer döndürmesi gereken fonksiyonun sonuna return olmadan ulaşılıyor [-Wreturn-type]"],
-    ["ld returned 1 exit status", "Bağlayıcı (ld) hata ile bitti (yukarıdaki bağlama hatalarına bakın)"],
-    ["each undeclared identifier is reported only once for each function it appears in", "Her tanımlanmamış ad, bulunduğu fonksiyonda yalnızca bir kez bildirilir"],
-  ])("%s", (en, tr) => {
-    expect(translateMessage(en)).toBe(tr);
+    // [derleyici iletisi, açıklamada geçmeli, düzeltmede geçmeli]
+    ["use of undeclared identifier 'x'", "'x' adı tanınmıyor", "önce tanımlayın"],
+    ["use of undeclared identifier 'cizz'; did you mean 'ciz'?", "'cizz' adı tanınmıyor", "büyük ihtimalle 'ciz'"],
+    ["'x' undeclared (first use in this function)", "'x' adı tanınmıyor", "önce tanımlayın"],
+    ["‘x’ undeclared (first use in this function)", "‘x’ adı tanınmıyor", "önce tanımlayın"],
+    ["call to undeclared function 'glBegn'; ISO C99 and later do not support implicit function declarations",
+      "'glBegn' adında bir komut bulunamadı", "glBegin"],
+    ["call to undeclared function 'glutSolidSphere'; ISO C99 and later do not support implicit function declarations",
+      "'glutSolidSphere' adında bir komut bulunamadı", "yerel modda"],
+    ["implicit declaration of function 'glVertex2d' [-Wimplicit-function-declaration]",
+      "'glVertex2d' adında bir komut bulunamadı", "glVertex2f"],
+    ["unknown type name 'Glint'", "'Glint' diye bir veri türü yok", "büyük/küçük harf"],
+    ["expected ';' after expression", "Satırın sonunda ';' eksik", "';' ekleyin"],
+    ["expected ';' after return statement", "return satırının sonunda ';' eksik", "';' ekleyin"],
+    ["expected ';' before 'glEnd'", "'glEnd' öncesinde ';' eksik", "bir önceki satırın sonuna ';'"],
+    ["expected ';' before '}' token", "'}' öncesinde ';' eksik", "bir önceki satırın sonuna ';'"],
+    ["expected '}'", "'}' eksik", "her açılan parantezin kapandığını"],
+    ["expected expression", "değer yazılmamış", "int a = 5;"],
+    ["expected expression before ';' token", "değer yazılmamış", "int a = 5;"],
+    ["extraneous closing brace ('}')", "Fazladan bir '}' var", "silin"],
+    ["'GL/glaux2.h' file not found", "'GL/glaux2.h' bulunamadı", "bu IDE'de bulunan kütüphaneler"],
+    ["'GL/glew.h' file not found", "'GL/glew.h' kütüphanesi bu IDE'de yok", "glad/gl.h"],
+    ["GL/glew.h: No such file or directory", "GL/glew.h kütüphanesi bu IDE'de yok", "glad/gl.h"],
+    ["too few arguments to function call, expected 2, have 1", "2 değer bekliyor, 1 verilmiş", "eksik değerleri"],
+    ["too many arguments to function call, expected 0, have 1", "0 değer bekliyor, 1 verilmiş", "fazla değerleri"],
+    ["too few arguments to function 'f'", "'f' komutuna eksik değer", "eksik değerleri"],
+    ["redefinition of 'ciz'", "'ciz' iki kez tanımlanmış", "birini silin"],
+    ["conflicting types for 'ciz'; have 'int(void)'", "'ciz' farklı yerlerde farklı biçimde", "aynı olmasını"],
+    ["unused variable 'a' [-Wunused-variable]", "'a' oluşturulmuş ama hiç kullanılmamış", "silebilirsiniz"],
+    ["variable 'n' is uninitialized when used here", "'n' içine değer konmadan", "int n = 0;"],
+    ["non-void function does not return a value [-Wreturn-type]", "sonuç döndürmeli ama return", "return 0;"],
+    ["control reaches end of non-void function [-Wreturn-type]", "sonuç döndürmeli ama return", "return 0;"],
+    ["format specifies type 'int' but the argument has type 'double'", "'int' bekliyor ama verilen değer 'double'", "%f"],
+    ["undefined reference to `oglide_yok'", "`oglide_yok' komutunun içi bulunamadı", "gövdesini yazın"],
+    ["undefined symbol: oglide_yok", "oglide_yok komutunun içi bulunamadı", "gövdesini yazın"],
+    ["ld returned 1 exit status", "Program parçaları birleştirilemedi", "yukarıdaki hataları"],
+  ])("%s", (msg, what, fix) => {
+    const e = explain(msg, web);
+    expect(e?.text).toContain(what);
+    expect(e?.fix).toContain(fix);
   });
 
-  it("bilinmeyen ileti için null döner (özgün İngilizce gösterilir)", () => {
-    expect(translateMessage("something completely new")).toBeNull();
+  it("teknik ayrıntıyı ([-W…] bayrağı) göstermez", () => {
+    expect(translateMessage("unused variable 'a' [-Wunused-variable]", web)).not.toContain("-W");
+  });
+
+  it("düzeltme önerisi parantez içinde gelir", () => {
+    expect(translateMessage("expected ';' after expression", web)).toBe(
+      "Satırın sonunda ';' eksik (Düzeltmek için: komutun sonuna ';' ekleyin)",
+    );
+  });
+
+  it("öneri gerektirmeyen bilgi iletisinde parantez yok", () => {
+    expect(translateMessage("each undeclared identifier is reported only once for each function it appears in", web))
+      .toBe("Aynı tanınmayan ad, bir fonksiyonda yalnızca bir kez bildirilir");
+  });
+
+  it("bilinmeyen ileti için null döner (özgün ileti gösterilir)", () => {
+    expect(translateMessage("something completely new", web)).toBeNull();
+  });
+
+  it("yerel modda 'tarayıcı sürümünde yok' denmez", () => {
+    expect(explain("call to undeclared function 'glFooBar'", { web: false })?.fix).not.toContain("tarayıcı");
   });
 });
 
-describe("describeTurkish", () => {
-  it("Türkçe açıklama + alt satırda özgün ileti", () => {
-    expect(describeTurkish("expected expression")).toBe("Burada bir ifade bekleniyordu\n(expected expression)");
+describe("describeTurkish (editörde üzerine gelince)", () => {
+  it("açıklama + düzeltme, altında derleyicinin özgün iletisi", () => {
+    expect(describeTurkish("expected expression", web)).toBe(
+      "Burada bir değer yazılmamış (Düzeltmek için: eksik değeri yazın, ör. int a = ; yerine int a = 5;)\n"
+        + "Derleyicinin özgün iletisi: expected expression",
+    );
   });
   it("çeviri yoksa özgün ileti olduğu gibi", () => {
-    expect(describeTurkish("xyz")).toBe("xyz");
+    expect(describeTurkish("xyz", web)).toBe("xyz");
   });
 });

@@ -3,7 +3,7 @@ import { loader } from "@monaco-editor/react";
 import * as monaco from "monaco-editor";
 import EditorWorker from "monaco-editor/editor/editor.worker?worker";
 import { conf, language } from "monaco-editor/languages/definitions/cpp/cpp";
-import { GLSL_RULES, VSCODE_DARK_RULES, enhanceCLanguage } from "./syntax";
+import { GLSL_RULES, SAKURA_RULES, VSCODE_DARK_RULES, enhanceCLanguage } from "./syntax";
 
 self.MonacoEnvironment = { getWorker: () => new EditorWorker() };
 
@@ -24,6 +24,22 @@ monaco.editor.defineTheme("oglide-dark", {
   inherit: true,
   rules: VSCODE_DARK_RULES,
   colors: { "editor.background": "#0f172a", "editor.lineHighlightBackground": "#1b2336" },
+});
+
+monaco.editor.defineTheme("oglide-sakura", {
+  base: "vs",
+  inherit: true,
+  rules: SAKURA_RULES,
+  colors: {
+    "editor.background": "#fff7fa",
+    "editor.foreground": "#3d0f27",
+    "editor.lineHighlightBackground": "#fce4ee",
+    "editorLineNumber.foreground": "#9a6680",
+    "editorLineNumber.activeForeground": "#3d0f27",
+    "editor.selectionBackground": "#f6c1d8",
+    "editorCursor.foreground": "#c2185b",
+    "editorGutter.background": "#fff7fa",
+  },
 });
 
 loader.config({ monaco });

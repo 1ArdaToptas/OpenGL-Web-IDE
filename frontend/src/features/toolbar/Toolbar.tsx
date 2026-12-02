@@ -1,6 +1,7 @@
 import type { ProjectInfo } from "../../lib/types";
 import type { IdeState } from "../../state/ide";
 import { Icon } from "../../ui/Icon";
+import { THEMES, type ThemeId } from "../theme/theme";
 
 export interface ToolbarProps {
   projects: ProjectInfo[];
@@ -15,6 +16,8 @@ export interface ToolbarProps {
   onBuild: () => void;
   onRun: () => void;
   onStop: () => void;
+  theme?: ThemeId;
+  onTheme?: (id: ThemeId) => void;
 }
 
 const PROFILE_LABEL = { legacy: "Legacy · FreeGLUT", modern: "Modern · GLFW 3.3" } as const;
@@ -70,6 +73,21 @@ export function Toolbar(p: ToolbarProps) {
       )}
 
       <div className="ml-auto flex shrink-0 items-center gap-2">
+        {p.onTheme && (
+          <select
+            aria-label="Tema"
+            title="Tema"
+            className={`${select} shrink-0`}
+            value={p.theme ?? "standart"}
+            onChange={(e) => p.onTheme?.(e.target.value as ThemeId)}
+          >
+            {THEMES.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.label}
+              </option>
+            ))}
+          </select>
+        )}
         <select
           aria-label="Yapılandırma"
           className={`${select} shrink-0`}

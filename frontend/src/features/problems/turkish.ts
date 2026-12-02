@@ -1,100 +1,168 @@
-// Derleyici iletilerinin Türkçe açıklaması. Tarayıcı modu clang, yerel mod gcc iletileri üretir;
-// ikisinin en sık iletileri burada. Eşleşmeyen ileti İngilizce kalır (yanlış çeviri göstermemek için).
+// Derleyici iletilerinin herkesin anlayacağı Türkçe açıklaması + nasıl düzeltileceği.
+// Tarayıcı modu clang, yerel mod gcc iletileri üretir; ikisinin en sık iletileri burada.
+// Eşleşmeyen ileti İngilizce kalır (yanlış açıklama göstermemek için).
+import { functionAdvice, headerStatus } from "../editor/libraries";
 
 /** Tırnaklı ad: clang 'x', gcc 'x' veya ‘x’, bağlayıcı `x' */
 const Q = String.raw`([\x60'‘][^'’]*['’])`;
+const bare = (quoted: string) => quoted.replace(/^[\x60'‘]|['’]$/g, "");
 
-type Rule = [RegExp, (...groups: string[]) => string];
+export interface Context {
+  /** Tarayıcı modu mu (taklit kütüphaneler) — yoksa yerel mod (gerçek kütüphaneler) */
+  web: boolean;
+}
+
+export interface Explanation {
+  /** Ne oldu (teknik terimsiz) */
+  text: string;
+  /** Nasıl düzeltilir; bilgi iletilerinde yok */
+  fix?: string;
+}
+
+type Rule = [RegExp, (ctx: Context, hint: string | undefined, ...groups: string[]) => Explanation];
 
 const rx = (body: string) => new RegExp(`^${body}$`);
 
+const UNKNOWN_NAME = (n: string, hint?: string): Explanation => ({
+  text: `${n} adı tanınmıyor: daha önce oluşturulmamış ya da yanlış yazılmış`,
+  fix: hint ? `büyük ihtimalle ${hint} yazmak istediniz` : "adın yazımını kontrol edin; yeni bir değişkense önce tanımlayın, ör. int x = 0;",
+});
+
+const UNKNOWN_FUNCTION = (ctx: Context, n: string, hint?: string): Explanation => ({
+  text: `${n} adında bir komut bulunamadı`,
+  fix: hint ? `büyük ihtimalle ${hint} yazmak istediniz` : functionAdvice(bare(n), ctx.web),
+});
+
+function missingFile(ctx: Context, shown: string): Explanation {
+  const info = headerStatus(bare(shown));
+  if (ctx.web && info.status === "yok" && info.advice && !info.advice.startsWith("bu IDE'de bulunan")) {
+    return { text: `${shown} kütüphanesi bu IDE'de yok`, fix: info.advice };
+  }
+  return {
+    text: `${shown} bulunamadı`,
+    fix: ctx.web
+      ? `adını kontrol edin; kendi dosyanızsa projeye ekleyin. ${headerStatus("?").advice}`
+      : "adını kontrol edin; kendi dosyanızsa projeye ekleyin",
+  };
+}
+
 const RULES: Rule[] = [
-  // Tanımsız adlar / fonksiyonlar
-  [rx(`use of undeclared identifier ${Q}`), (n) => `Tanımlanmamış ad kullanıldı: ${n}`],
-  [rx(`${Q} undeclared \\(first use in this function\\)`), (n) => `Tanımlanmamış ad: ${n} (bu fonksiyonda ilk kullanım)`],
-  [rx(`${Q} undeclared here \\(not in a function\\)`), (n) => `Tanımlanmamış ad: ${n}`],
-  [
-    rx(`call to undeclared function ${Q}(?:; ISO C99 and later do not support implicit function declarations)?`),
-    (n) =>
-      `Bildirilmemiş fonksiyon çağrıldı: ${n} (C99 ve sonrası, bildirilmeden çağrılan fonksiyona izin vermez; başlık dosyası veya yazım hatası?)`,
-  ],
-  [rx(`implicit declaration of function ${Q}(?: is invalid in C99)?`), (n) => `Fonksiyon bildirilmeden kullanıldı: ${n}`],
-  [rx(`unknown type name ${Q}`), (n) => `Bilinmeyen tür adı: ${n}`],
+  // Tanınmayan adlar ve komutlar
+  [rx(`use of undeclared identifier ${Q}`), (_c, h, n) => UNKNOWN_NAME(n, h)],
+  [rx(`${Q} undeclared \\(first use in this function\\)`), (_c, h, n) => UNKNOWN_NAME(n, h)],
+  [rx(`${Q} undeclared here \\(not in a function\\)`), (_c, h, n) => UNKNOWN_NAME(n, h)],
+  [rx(`call to undeclared function ${Q}(?:; ISO C99 and later do not support implicit function declarations)?`),
+    (c, h, n) => UNKNOWN_FUNCTION(c, n, h)],
+  [rx(`implicit declaration of function ${Q}(?: is invalid in C99)?`), (c, h, n) => UNKNOWN_FUNCTION(c, n, h)],
+  [rx(`unknown type name ${Q}`), (_c, h, n) => ({
+    text: `${n} diye bir veri türü yok`,
+    fix: h ? `büyük ihtimalle ${h} yazmak istediniz` : "yazımını kontrol edin (büyük/küçük harf önemli, ör. GLint); türün bulunduğu kütüphaneyi #include ile ekleyin",
+  })],
   [rx(`each undeclared identifier is reported only once for each function it appears in`),
-    () => "Her tanımlanmamış ad, bulunduğu fonksiyonda yalnızca bir kez bildirilir"],
+    () => ({ text: "Aynı tanınmayan ad, bir fonksiyonda yalnızca bir kez bildirilir" })],
 
-  // Sözdizimi
-  [rx(`expected ${Q} after expression`), (t) => `İfadeden sonra ${t} bekleniyordu`],
-  [rx(`expected ${Q} after return statement`), (t) => `return ifadesinden sonra ${t} bekleniyordu`],
-  [rx(`expected ${Q} after top level declarator`), (t) => `Bildirimden sonra ${t} bekleniyordu`],
-  [rx(`expected ${Q} at end of declaration`), (t) => `Bildirimin sonunda ${t} bekleniyordu`],
-  [rx(`expected ${Q} before ${Q}(?: token)?`), (t, b) => `${b} öncesinde ${t} bekleniyordu`],
-  [rx(`expected ${Q}`), (t) => `${t} bekleniyordu`],
-  [rx(`expected expression`), () => "Burada bir ifade bekleniyordu"],
-  [rx(`expected expression before ${Q}(?: token)?`), (b) => `${b} öncesinde bir ifade bekleniyordu`],
-  [rx(`expected identifier or ${Q}`), (t) => `Ad veya ${t} bekleniyordu`],
-  [rx(`expected identifier or ${Q} before ${Q}(?: token)?`), (t, b) => `${b} öncesinde ad veya ${t} bekleniyordu`],
-  [rx(`extraneous closing brace \\(${Q}\\)`), (t) => `Fazladan kapanan parantez (${t})`],
+  // Yazım (noktalama) hataları
+  [rx(`expected ${Q} after expression`), (_c, _h, t) => ({ text: `Satırın sonunda ${t} eksik`, fix: `komutun sonuna ${t} ekleyin` })],
+  [rx(`expected ${Q} after return statement`), (_c, _h, t) => ({ text: `return satırının sonunda ${t} eksik`, fix: `satırın sonuna ${t} ekleyin` })],
+  [rx(`expected ${Q} after top level declarator`), (_c, _h, t) => ({ text: `Tanımın sonunda ${t} eksik`, fix: `satırın sonuna ${t} ekleyin` })],
+  [rx(`expected ${Q} at end of declaration`), (_c, _h, t) => ({ text: `Tanımın sonunda ${t} eksik`, fix: `satırın sonuna ${t} ekleyin` })],
+  [rx(`expected ${Q} before ${Q}(?: token)?`), (_c, _h, t, b) => ({
+    text: `${b} öncesinde ${t} eksik`,
+    fix: `bir önceki satırın sonuna ${t} ekleyin`,
+  })],
+  [rx(`expected ${Q}`), (_c, _h, t) => ({
+    text: `${t} eksik`,
+    fix: `her açılan parantezin kapandığını kontrol edin; eksik ${t} işaretini ekleyin`,
+  })],
+  [rx(`expected expression(?: before ${Q}(?: token)?)?`), () => ({
+    text: "Burada bir değer yazılmamış",
+    fix: "eksik değeri yazın, ör. int a = ; yerine int a = 5;",
+  })],
+  [rx(`expected identifier or ${Q}(?: before ${Q}(?: token)?)?`), () => ({
+    text: "Burada bir ad bekleniyordu ama başka bir işaret var",
+    fix: "fazladan ya da yanlış yerde bir işaret olabilir; bu satırı ve bir öncekini kontrol edin",
+  })],
+  [rx(`extraneous closing brace \\(${Q}\\)`), (_c, _h, t) => ({ text: `Fazladan bir ${t} var`, fix: `açılmamış bu ${t} işaretini silin` })],
 
-  // Dosyalar
-  [rx(`${Q} file not found`), (f) => `Dosya bulunamadı: ${f}`],
-  [rx(`(.+): No such file or directory`), (f) => `Dosya bulunamadı: ${f}`],
+  // Dosyalar ve kütüphaneler
+  [rx(`${Q} file not found`), (c, _h, f) => missingFile(c, f)],
+  [rx(`(.+): No such file or directory`), (c, _h, f) => missingFile(c, f)],
 
-  // Argümanlar ve türler
-  [rx(`too few arguments to function call, expected (\\d+), have (\\d+)`),
-    (e, h) => `Fonksiyona çok az argüman verildi (beklenen ${e}, verilen ${h})`],
-  [rx(`too many arguments to function call, expected (\\d+), have (\\d+)`),
-    (e, h) => `Fonksiyona çok fazla argüman verildi (beklenen ${e}, verilen ${h})`],
-  [rx(`too few arguments to function ${Q}`), (n) => `Fonksiyona çok az argüman verildi: ${n}`],
-  [rx(`too many arguments to function ${Q}`), (n) => `Fonksiyona çok fazla argüman verildi: ${n}`],
-  [rx(`redefinition of ${Q}`), (n) => `Yeniden tanımlama: ${n} zaten tanımlı`],
-  [rx(`conflicting types for ${Q}; have ${Q}`), (n, t) => `Çakışan türler: ${n} farklı türle yeniden bildirildi (şimdiki: ${t})`],
-  [rx(`conflicting types for ${Q}`), (n) => `Çakışan türler: ${n} farklı türle yeniden bildirildi`],
-  [rx(`${Q} redeclared as different kind of symbol`), (n) => `${n} farklı türde bir sembol olarak yeniden bildirildi`],
-  [rx(`previous definition (?:of ${Q} )?(?:was|is) here`), () => "Önceki tanım burada"],
-  [rx(`format specifies type ${Q} but the argument has type ${Q}`),
-    (a, b) => `Biçim belirteci ${a} türü bekliyor ama argüman ${b} türünde`],
+  // Komutlara verilen değerler
+  [rx(`too few arguments to function call, expected (\\d+), have (\\d+)`), (_c, _h, e, h) => ({
+    text: `Komuta eksik değer verilmiş: ${e} değer bekliyor, ${h} verilmiş`,
+    fix: "parantez içine eksik değerleri ekleyin",
+  })],
+  [rx(`too many arguments to function call, expected (\\d+), have (\\d+)`), (_c, _h, e, h) => ({
+    text: `Komuta fazla değer verilmiş: ${e} değer bekliyor, ${h} verilmiş`,
+    fix: "parantez içindeki fazla değerleri çıkarın",
+  })],
+  [rx(`too few arguments to function ${Q}`), (_c, _h, n) => ({ text: `${n} komutuna eksik değer verilmiş`, fix: "parantez içine eksik değerleri ekleyin" })],
+  [rx(`too many arguments to function ${Q}`), (_c, _h, n) => ({ text: `${n} komutuna fazla değer verilmiş`, fix: "parantez içindeki fazla değerleri çıkarın" })],
+  [rx(`redefinition of ${Q}`), (_c, _h, n) => ({ text: `${n} iki kez tanımlanmış`, fix: "birini silin ya da birinin adını değiştirin" })],
+  [rx(`conflicting types for ${Q}(?:; have ${Q})?`), (_c, _h, n) => ({
+    text: `${n} farklı yerlerde farklı biçimde tanımlanmış`,
+    fix: "tanımların aynı olmasını sağlayın (dönüş türü ve parantez içindeki değerler)",
+  })],
+  [rx(`${Q} redeclared as different kind of symbol`), (_c, _h, n) => ({ text: `${n} adı başka bir şey için zaten kullanılıyor`, fix: "farklı bir ad seçin" })],
+  [rx(`previous definition (?:of ${Q} )?(?:was|is) here`), () => ({ text: "İlk tanım burada" })],
+  [rx(`format specifies type ${Q} but the argument has type ${Q}`), (_c, _h, a, b) => ({
+    text: `printf'teki biçim ${a} bekliyor ama verilen değer ${b}`,
+    fix: "biçimi değere uygun seçin: tam sayı için %d, ondalıklı sayı için %f",
+  })],
 
-  // Uyarılar
-  [rx(`unused variable ${Q}`), (n) => `Kullanılmayan değişken: ${n}`],
-  [rx(`unused parameter ${Q}`), (n) => `Kullanılmayan parametre: ${n}`],
-  [rx(`variable ${Q} is uninitialized when used here`), (n) => `Değişken ilk değer verilmeden kullanıldı: ${n}`],
-  [rx(`non-void function does not return a value(?: in all control paths)?`),
-    () => "Değer döndürmesi gereken fonksiyon değer döndürmüyor"],
-  [rx(`control reaches end of non-void function`),
-    () => "Değer döndürmesi gereken fonksiyonun sonuna return olmadan ulaşılıyor"],
+  // Uyarılar (program yine çalışır)
+  [rx(`unused variable ${Q}`), (_c, _h, n) => ({ text: `${n} oluşturulmuş ama hiç kullanılmamış; program yine çalışır`, fix: "kullanmıyorsanız silebilirsiniz" })],
+  [rx(`unused parameter ${Q}`), (_c, _h, n) => ({ text: `${n} değeri alınmış ama hiç kullanılmamış; program yine çalışır`, fix: `istemiyorsanız fonksiyonun başına (void)${bare(n)}; yazabilirsiniz` })],
+  [rx(`variable ${Q} is uninitialized when used here`), (_c, _h, n) => ({
+    text: `${n} içine değer konmadan kullanılmış`,
+    fix: `tanımlarken bir başlangıç değeri verin, ör. int ${bare(n)} = 0;`,
+  })],
+  [rx(`(?:non-void function does not return a value(?: in all control paths)?|control reaches end of non-void function)`), () => ({
+    text: "Bu fonksiyon bir sonuç döndürmeli ama return satırı yok",
+    fix: "fonksiyonun sonuna return ekleyin, ör. main için return 0;",
+  })],
 
-  // Bağlama
-  [rx(`undefined reference to ${Q}`), (n) => `Tanımsız başvuru (bağlama hatası): ${n} — bildirildi ama hiçbir yerde tanımlanmadı`],
-  [rx(`undefined symbol: (.+)`), (n) => `Tanımsız sembol (bağlama hatası): ${n} — bildirildi ama hiçbir yerde tanımlanmadı`],
-  [rx(`ld returned (\\d+) exit status`), () => "Bağlayıcı (ld) hata ile bitti (yukarıdaki bağlama hatalarına bakın)"],
-  [rx(`linker command failed with exit code (\\d+).*`), () => "Bağlayıcı hata ile bitti (yukarıdaki bağlama hatalarına bakın)"],
+  // Birleştirme (bağlama)
+  [rx(`undefined reference to ${Q}`), (c, _h, n) => linkMissing(c, n)],
+  [rx(`undefined symbol: (.+)`), (c, _h, n) => linkMissing(c, n)],
+  [rx(`(?:ld returned (\\d+) exit status|linker command failed with exit code (\\d+).*)`), () => ({
+    text: "Program parçaları birleştirilemedi",
+    fix: "yukarıdaki hataları düzeltin",
+  })],
 ];
 
-const FLAG = /\s*(\[-W[^\]]+\])$/;
+function linkMissing(ctx: Context, n: string): Explanation {
+  return {
+    text: `${n} komutunun içi bulunamadı: adı yazılmış ama ne yapacağı hiçbir yerde yazılmamış`,
+    fix: `kendi fonksiyonunuzsa gövdesini yazın ({ ... } kısmı); ${functionAdvice(bare(n), ctx.web)}`,
+  };
+}
+
+const FLAG = /\s*\[-W[^\]]+\]$/;
 const HINT = new RegExp(`; did you mean ${Q}\\?$`);
 
-/** İletinin Türkçe karşılığı; tanınmayan iletide null. */
-export function translateMessage(message: string): string | null {
-  let core = message.trim();
-  const flag = core.match(FLAG)?.[1];
-  if (flag) core = core.slice(0, core.length - core.match(FLAG)![0].length);
+/** İletinin açıklaması; tanınmayan iletide null. */
+export function explain(message: string, ctx: Context = { web: true }): Explanation | null {
+  let core = message.trim().replace(FLAG, "");
   const hint = core.match(HINT)?.[1];
-  if (hint) core = core.slice(0, core.length - core.match(HINT)![0].length);
-
-  for (const [re, fmt] of RULES) {
+  if (hint) core = core.replace(HINT, "");
+  for (const [re, make] of RULES) {
     const m = core.match(re);
-    if (!m) continue;
-    let text = fmt(...m.slice(1));
-    if (hint) text += ` — bunu mu demek istediniz: ${hint}?`;
-    if (flag) text += ` ${flag}`;
-    return text;
+    if (m) return make(ctx, hint, ...m.slice(1).filter((g) => g !== undefined));
   }
   return null;
 }
 
-/** Editör üzerine gelince gösterilen metin: Türkçe açıklama + alt satırda özgün ileti. */
-export function describeTurkish(message: string): string {
-  const tr = translateMessage(message);
-  return tr ? `${tr}\n(${message})` : message;
+/** Tek satır: açıklama (Düzeltmek için: …). */
+export function translateMessage(message: string, ctx: Context = { web: true }): string | null {
+  const e = explain(message, ctx);
+  if (!e) return null;
+  return e.fix ? `${e.text} (Düzeltmek için: ${e.fix})` : e.text;
+}
+
+/** Editörde üzerine gelince: açıklama + alt satırda derleyicinin özgün iletisi. */
+export function describeTurkish(message: string, ctx: Context = { web: true }): string {
+  const tr = translateMessage(message, ctx);
+  return tr ? `${tr}\nDerleyicinin özgün iletisi: ${message}` : message;
 }

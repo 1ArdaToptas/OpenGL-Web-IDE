@@ -65,3 +65,14 @@ describe("Toolbar", () => {
     expect(p.onNewProject).toHaveBeenCalledOnce();
   });
 });
+
+describe("Toolbar tema seçimi", () => {
+  it("tema listesinden seçilen temayı bildirir", async () => {
+    const onTheme = vi.fn();
+    setup({ theme: "standart", onTheme });
+    const sel = screen.getByRole("combobox", { name: "Tema" });
+    expect(sel).toHaveValue("standart");
+    await userEvent.selectOptions(sel, "Sakura (toz pembe)");
+    expect(onTheme).toHaveBeenCalledWith("sakura");
+  });
+});

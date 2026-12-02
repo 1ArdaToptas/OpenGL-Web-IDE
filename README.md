@@ -44,6 +44,14 @@ Tarayıcı desteği: **Chrome / Edge** ve **Firefox** (iki profil, tüm testler)
 3. Bu klasörü o repoya push et; `.github/workflows/pages.yml` test eder, derler ve yayınlar.
 4. Adres: `https://<kullanıcı-adı>.github.io/<repo-adı>/` (Actions sekmesinde "Pages" iş akışı yeşil olunca).
 
+## Editör özellikleri
+
+- **Hatalar herkesin anlayacağı Türkçeyle:** derleyici iletisi sade bir açıklamaya çevrilir, nasıl düzeltileceği parantez içinde yazılır; özgün ileti fareyle üzerine gelince görünür.
+- **Hatalı satır belirgin:** Sorunlar'da "Satır N" etiketi; editörde satır vurgusu, kırmızı satır numarası ve satır sonunda "N. satırda hata" notu.
+- **Kütüphane var mı:** her `#include` satırının sonunda kütüphanenin IDE'de olup olmadığı (✓ var, ✗ yok + ne yapılacağı) yazar.
+- **GLAUX:** eski ders kitabı örneklerindeki `GL/glaux.h` iki modda da çalışır (GLUT üzerinden; ayrıntı `templates/legacy-freeglut/include/GL/glaux.h`).
+- **Temalar:** araç çubuğundaki "Tema" listesinden Standart (koyu) veya Sakura (toz pembe); seçim tarayıcıda hatırlanır.
+
 ## Geliştirme
 
 Mimari, kararlar, görevler ve test planı: [docs/](docs/). Test komutları: [CLAUDE.md](CLAUDE.md).

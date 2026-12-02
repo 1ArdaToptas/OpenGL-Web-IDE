@@ -16,10 +16,15 @@ const runClang = (yowasp as unknown as {
 }).runClang;
 
 // Taklit başlıkları: GL/ (legacy), glad/ ve GLFW/ (modern) — sanal dosya sisteminde oglide/include altına.
-const headerFiles = import.meta.glob("./include/**/*.h", { query: "?raw", import: "default", eager: true }) as Record<
-  string,
-  string
->;
+const headerFiles = {
+  ...import.meta.glob("./include/**/*.h", { query: "?raw", import: "default", eager: true }),
+  // GLAUX katmanı yerel modla ortak tek dosya (templates/legacy-freeglut/include)
+  ...Object.fromEntries(
+    Object.entries(
+      import.meta.glob("../../../templates/legacy-freeglut/include/**/*.h", { query: "?raw", import: "default", eager: true }),
+    ).map(([p, text]) => [`./include/${p.split("/include/")[1]}`, text]),
+  ),
+} as Record<string, string>;
 type Tree = { [name: string]: Tree | string };
 const include: Tree = {};
 for (const [path, text] of Object.entries(headerFiles)) {

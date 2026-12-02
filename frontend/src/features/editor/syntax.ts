@@ -40,6 +40,20 @@ export function enhanceCLanguage(
 const CONTROL = ["if", "else", "for", "while", "do", "switch", "case", "default", "break", "continue", "return", "goto"];
 
 /** VS Code "Dark+" renkleri (token öneki eşleşir: "keyword" → "keyword.int.c"). */
+export const SAKURA_RULES: { token: string; foreground: string; fontStyle?: string }[] = [
+  { token: "function", foreground: "8A4B00" },
+  { token: "keyword", foreground: "B4136B" },
+  ...CONTROL.map((k) => ({ token: `keyword.${k}`, foreground: "7B2FA8" })),
+  { token: "keyword.directive", foreground: "7B2FA8" },
+  { token: "type", foreground: "00695C" },
+  { token: "constant", foreground: "0B6BA8" },
+  { token: "number", foreground: "2E7D32" },
+  { token: "string", foreground: "A3301C" },
+  { token: "comment", foreground: "765868", fontStyle: "italic" },
+  { token: "identifier", foreground: "3D0F27" },
+  { token: "delimiter", foreground: "5C3A4C" },
+];
+
 export const VSCODE_DARK_RULES: { token: string; foreground: string; fontStyle?: string }[] = [
   { token: "function", foreground: "DCDCAA" },
   { token: "keyword", foreground: "569CD6" },

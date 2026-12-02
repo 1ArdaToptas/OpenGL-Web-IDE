@@ -1,0 +1,5 @@
+{
+  "title": "GLAUX (eski kitap örnekleri)",
+  "description": "Eski ders kitaplarındaki GLAUX komutları: auxInitWindow, auxMainLoop, auxKeyFunc, auxSolidSphere, auxWireCube.",
+  "kind": "statik"
+}

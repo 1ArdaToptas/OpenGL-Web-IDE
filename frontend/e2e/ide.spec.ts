@@ -47,7 +47,8 @@ test("sözdizimi hatası: kaydedilir, Sorunlar'da listelenir, editörde işaretl
   await expect(page.getByText("kaydedilmedi")).toHaveCount(0); // Derle önce kaydetti
 
   // gcc iletisi Türkçe gösterilir (özgün İngilizce ileti title'da)
-  const problem = page.getByRole("button", { name: /src\/main\.c:\d+:\d+.*öncesinde bir ifade bekleniyordu/ });
+  // gcc iletisi herkesin anlayacağı Türkçeyle; satır numarası etiketle (özgün ileti title'da)
+  const problem = page.getByRole("button", { name: /Satır \d+.*Burada bir değer yazılmamış.*src\/main\.c/ });
   await expect(problem).toBeVisible();
   await problem.click();
   await expect(page.locator(".monaco-editor .squiggly-error").first()).toBeVisible();

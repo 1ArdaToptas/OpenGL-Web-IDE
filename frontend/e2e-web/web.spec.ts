@@ -138,14 +138,21 @@ test("derleme hatası Sorunlar paneline düşer", { tag: "@tum-tarayicilar" }, a
   await insertCode(page, "\nint bozuk = ;\n");
   await button(page, "Derle").click();
   await expect(page.getByRole("tab", { name: /Sorunlar \(\d+\)/ })).toHaveAttribute("aria-selected", "true", { timeout: 120_000 });
-  await expect(page.getByRole("button", { name: /src\/main\.c:\d+:\d+.*Burada bir ifade bekleniyordu/ })).toBeVisible();
+  // Satır numarası belirgin etiketle, açıklama herkesin anlayacağı dille + nasıl düzeltilir
+  const problem = page.getByRole("button", { name: /Satır \d+.*Burada bir değer yazılmamış \(Düzeltmek için: .*\)/ });
+  await expect(problem).toBeVisible();
+  await expect(problem.locator(".oglide-line-badge")).toHaveText(/^Satır \d+$/);
   await expect(page.getByTitle("expected expression")).toBeVisible(); // özgün ileti ipucunda
 
   // Editörde hatalı satırın üzerine gelince Türkçe açıklama + özgün ileti
   await page.locator(".monaco-editor .squiggly-error").first().hover({ force: true });
-  const hover = page.locator(".monaco-hover").filter({ hasText: "Burada bir ifade bekleniyordu" });
+  // Editörde hatalı satır: tüm satır vurgusu + satır sonunda "N. satırda hata"
+  await expect(page.locator(".monaco-editor .oglide-line-error").first()).toBeVisible();
+  await expect(page.locator(".oglide-after-error").first()).toContainText("satırda");
+  const hover = page.locator(".monaco-hover").filter({ hasText: "Burada bir değer yazılmamış" });
   await expect(hover).toBeVisible({ timeout: 10_000 });
-  await expect(hover).toContainText("(expected expression)");
+  await expect(hover).toContainText("Düzeltmek için");
+  await expect(hover).toContainText("Derleyicinin özgün iletisi: expected expression");
 });
 
 async function createModern(page: Page, name: string, example?: string) {
@@ -393,5 +400,38 @@ test("klasik Legacy programı (windows.h koruması, gl/glu/glut başlıkları, G
   await expect.poll(async () => (await canvasRow(page, 0.5 - 0.3)).runs, { timeout: 20_000 }).toBe(1);
   const inner = await canvasRow(page, 0.5 - 0.15);
   expect(inner.runs).toBeGreaterThan(3);
+});
+
+
+test("GLAUX (eski kitap örnekleri): tarayıcıda derlenir, masaüstüyle aynı çizer", async ({ page }) => {
+  await openWeb(page);
+  await createProject(page, uniqueName("glaux"), "GLAUX (eski kitap örnekleri) (statik)");
+  // #include satırlarında kütüphane durumu
+  await expect(page.locator(".oglide-inc-ok").filter({ hasText: "GLAUX" })).toBeVisible();
+  await expect(page.locator(".oglide-inc-partial").filter({ hasText: "Windows" })).toBeVisible(); // #ifdef _WIN32 içinde: atlanır
+  await button(page, "Çalıştır").click();
+  await expect(page.getByLabel(/Program penceresi/)).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByRole("tab", { name: /Sorunlar \(0\)/ })).toBeVisible();
+  // Ortadaki dolu küre (masaüstü referansı 255,204,0)
+  await expect.poll(async () => near(await canvasCenter(page), [255, 204, 0], 12), { timeout: 20_000 }).toBe(true);
+});
+
+test("tema: Sakura (toz pembe) seçilir, editör ve sayfa renkleri değişir, yenilemede korunur", { tag: "@tum-tarayicilar" }, async ({ page }) => {
+  await openWeb(page);
+  await createProject(page, uniqueName("tema"));
+  const bodyBg = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const editorBg = () => page.evaluate(() => getComputedStyle(document.querySelector(".monaco-editor .monaco-editor-background")!).backgroundColor);
+  expect(await bodyBg()).toBe("rgb(15, 23, 42)"); // standart (koyu)
+
+  await page.getByRole("combobox", { name: "Tema" }).selectOption({ label: "Sakura (toz pembe)" });
+  await expect.poll(bodyBg).toBe("rgb(255, 244, 248)");
+  await expect.poll(editorBg).toBe("rgb(255, 247, 250)");
+
+  await page.reload();
+  await expect(page.getByRole("combobox", { name: "Tema" })).toHaveValue("sakura");
+  await expect.poll(bodyBg).toBe("rgb(255, 244, 248)");
+
+  await page.getByRole("combobox", { name: "Tema" }).selectOption({ label: "Standart (koyu)" });
+  await expect.poll(bodyBg).toBe("rgb(15, 23, 42)");
 });
 

@@ -134,7 +134,7 @@ describe("App", () => {
     emit({ type: "build.diagnostics", jobId: "b1", items: [{ file: "src/main.c", line: 1, col: 5, severity: "error", message: "x tanımsız" }] });
     emit({ type: "job.exited", jobId: "b1", kind: "build", code: 1, durationMs: 900, reason: "exit", outputTruncated: false, ok: false });
     expect(screen.getByRole("tab", { name: /Sorunlar \(1\)/ })).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByRole("button", { name: /src\/main.c:1:5/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Satır 1.*src\/main\.c, sütun 5/ })).toBeInTheDocument();
     expect(screen.getByLabelText("editör src/main.c")).toHaveAttribute("data-markers", "1");
     expect(terminalWrites.join("")).toContain("Derleme başarısız (0.9 sn)");
   });

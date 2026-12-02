@@ -22,6 +22,25 @@
   --font-mono: "Cascadia Code", "Cascadia Mono", Consolas, "Courier New", monospace;
 }
 
+/* Sakura (toz pembe) teması — tüm metin çiftleri WCAG AA (≥ 4.5:1) ile ölçüldü */
+:root[data-theme="sakura"] {
+  --color-bg: #fff4f8;
+  --color-surface: #fce4ee;
+  --color-surface-2: #f8cfe0;
+  --color-border: #efb3cb;
+  --color-border-strong: #e08ab0;
+  --color-fg: #3d0f27;          /* bg üzerinde 15:1 */
+  --color-fg-muted: #7a3558;    /* surface üzerinde 7:1 */
+  --color-accent: #0f6a2c;      /* Çalıştır / başarı — surface üzerinde 5.6:1 */
+  --color-on-accent: #ffffff;   /* 6.7:1 */
+  --color-danger: #a8102a;      /* hata — pembe zeminden ayrışan gerçek kırmızı, 6.3:1 */
+  --color-on-danger: #ffffff;   /* 7.6:1 */
+  --color-warning: #8c4a00;     /* 5.7:1 */
+  --color-info: #08588c;        /* 6.3:1 */
+  --color-ring: #c2185b;
+  color-scheme: light;
+}
+
 html,
 body,
 #root {
@@ -50,3 +69,19 @@ body {
     animation-duration: 0ms !important;
   }
 }
+
+/* ---- Editör: hatalı satır ve #include durumu (EditorPane decorations) ---- */
+.monaco-editor .oglide-line-error { background: color-mix(in srgb, var(--color-danger) 16%, transparent); }
+.monaco-editor .oglide-line-warning { background: color-mix(in srgb, var(--color-warning) 14%, transparent); }
+.monaco-editor .oglide-glyph-error,
+.monaco-editor .oglide-glyph-warning { border-radius: 50%; margin-left: 6px; width: 10px !important; height: 10px !important; margin-top: 5px; }
+.monaco-editor .oglide-glyph-error { background: var(--color-danger); }
+.monaco-editor .oglide-glyph-warning { background: var(--color-warning); }
+.monaco-editor .oglide-linenum-error { color: var(--color-danger) !important; font-weight: 700; }
+.monaco-editor .oglide-linenum-warning { color: var(--color-warning) !important; font-weight: 700; }
+.monaco-editor .oglide-after-error { color: var(--color-danger); font-weight: 600; font-style: italic; }
+.monaco-editor .oglide-after-warning { color: var(--color-warning); font-weight: 600; font-style: italic; }
+.monaco-editor .oglide-inc-ok { color: var(--color-accent); font-style: italic; opacity: 0.85; }
+.monaco-editor .oglide-inc-partial { color: var(--color-warning); font-style: italic; }
+.monaco-editor .oglide-inc-missing { color: var(--color-danger); font-style: italic; font-weight: 600; }
+

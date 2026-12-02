@@ -98,6 +98,7 @@ EXAMPLE_REFERENCE = {
     ("legacy", "sekiller"): (51, 204, 76),  # ortadaki dolu yeşil kare
     ("legacy", "donen-ucgen"): (69, 70, 116),  # dönen üçgenin (dönüşten bağımsız) merkezi
     ("legacy", "cizgi-deseni"): (0, 0, 255),  # GL_FLAT: üçgen son köşesinin (mavi) rengiyle
+    ("legacy", "glaux"): (255, 204, 0),  # GLAUX katmanı: ortadaki dolu küre
 }
 
 

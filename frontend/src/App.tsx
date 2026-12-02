@@ -10,6 +10,7 @@ import { type TerminalHandle, TerminalPane } from "./features/terminal/TerminalP
 import { exitSummary, toTerminalText } from "./features/terminal/terminalText";
 import { DownloadStatus, type ProgressStore } from "./features/toolbar/DownloadStatus";
 import { Toolbar } from "./features/toolbar/Toolbar";
+import { type ThemeId, applyTheme, loadTheme, monacoTheme, saveTheme } from "./features/theme/theme";
 import { type Api, ApiError, createApi } from "./lib/api";
 import type { Diagnostic, ExampleInfo, Health, IdeEvent, Profile, ProjectInfo, StreamEvent } from "./lib/types";
 import { ProjectSocket, type SocketStatus, wsUrl } from "./lib/ws";
@@ -96,6 +97,11 @@ export function App({ token, deps: injected, mode = "local", canvasHost, downloa
     return socket.current?.send(message) ?? false;
   }, []);
   const [showNew, setShowNew] = useState(false);
+  const [theme, setTheme] = useState<ThemeId>(loadTheme);
+  useEffect(() => {
+    applyTheme(theme);
+    saveTheme(theme);
+  }, [theme]);
   const [split, setSplit] = useState(loadRatio); // kod alanının yüzdesi (çıktı = 100 - split)
   const mainRef = useRef<HTMLElement>(null);
   useEffect(() => saveRatio(split), [split]);
@@ -297,6 +303,8 @@ export function App({ token, deps: injected, mode = "local", canvasHost, downloa
         onBuild={build}
         onRun={run}
         onStop={stop}
+        theme={theme}
+        onTheme={setTheme}
       />
 
       {web && supportNote && (
@@ -406,7 +414,10 @@ export function App({ token, deps: injected, mode = "local", canvasHost, downloa
               <EditorPane
                 path={activeTab.path}
                 value={activeTab.content}
-                markers={toMarkers(state.diagnostics, activeTab.path)}
+                markers={toMarkers(state.diagnostics, activeTab.path, { web })}
+                web={web}
+                theme={monacoTheme(theme)}
+                projectFiles={state.tree.filter((e) => e.type === "file").map((e) => e.path)}
                 reveal={reveal}
                 onChange={(content) => dispatch({ type: "contentChanged", path: activeTab.path, content })}
                 onSave={() => guarded(() => save(activeTab.path))}
@@ -452,10 +463,10 @@ export function App({ token, deps: injected, mode = "local", canvasHost, downloa
               ))}
             </div>
             <div className="min-h-0 flex-1" hidden={bottom !== "terminal"}>
-              <TerminalPane ref={term} />
+              <TerminalPane ref={term} theme={theme} />
             </div>
             <div className="min-h-0 flex-1 overflow-auto" hidden={bottom !== "problems"}>
-              <ProblemsList items={state.diagnostics} onGoto={gotoProblem} />
+              <ProblemsList items={state.diagnostics} onGoto={gotoProblem} web={web} />
             </div>
             {web && (
               // Canvas alanı hep bağlı kalır (gizlenir): çalışan programın canvas'ı sekme değişince kaybolmaz.

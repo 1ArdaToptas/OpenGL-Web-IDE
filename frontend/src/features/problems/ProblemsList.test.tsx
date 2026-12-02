@@ -13,7 +13,7 @@ describe("ProblemsList", () => {
   it("konumlu teşhise tıklayınca dosya ve satırı bildirir", async () => {
     const onGoto = vi.fn();
     render(<ProblemsList items={items} onGoto={onGoto} />);
-    await userEvent.click(screen.getByRole("button", { name: /src\/main.c:12:5.*undeclared/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Satır 12.*src\/main\.c/ }));
     expect(onGoto).toHaveBeenCalledWith("src/main.c", 12, 5);
   });
 
@@ -35,7 +35,23 @@ describe("ProblemsList", () => {
 
   it("Türkçe açıklamayı gösterir, özgün İngilizce ileti ipucunda kalır", () => {
     render(<ProblemsList items={items} onGoto={() => {}} />);
-    const tr = screen.getByText("Bağlayıcı (ld) hata ile bitti (yukarıdaki bağlama hatalarına bakın)");
+    const tr = screen.getByText("Program parçaları birleştirilemedi (Düzeltmek için: yukarıdaki hataları düzeltin)");
     expect(tr).toHaveAttribute("title", "ld returned 1 exit status");
+  });
+
+  it("satır numarasını ayrı, belirgin bir etiketle gösterir", () => {
+    render(<ProblemsList items={items} onGoto={() => {}} />);
+    const label = screen.getByText("Satır 12");
+    expect(label).toHaveClass("oglide-line-badge");
+    expect(screen.getByText("Satır 3")).toBeInTheDocument();
+  });
+
+  it("yerel modda açıklamalar gerçek kütüphanelere göre", () => {
+    const d = [{ file: "src/main.c", line: 1, col: 1, severity: "error" as const, message: "call to undeclared function 'glutSolidSphere'" }];
+    const { unmount } = render(<ProblemsList items={d} onGoto={() => {}} web />);
+    expect(screen.getByText(/yerel modda çalışır/)).toBeInTheDocument();
+    unmount();
+    render(<ProblemsList items={d} onGoto={() => {}} web={false} />);
+    expect(screen.queryByText(/yerel modda çalışır/)).toBeNull();
   });
 });
