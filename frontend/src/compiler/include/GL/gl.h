@@ -63,6 +63,11 @@ typedef void GLvoid;
 #define GL_ZERO 0
 #define GL_ONE 1
 
+/* Gölgeleme ve çizgi deseni */
+#define GL_FLAT 0x1D00
+#define GL_SMOOTH 0x1D01
+#define GL_LINE_STIPPLE 0x0B24
+
 /* glGet / glGetString / glReadPixels */
 #define GL_VIEWPORT 0x0BA2
 #define GL_VENDOR 0x1F00
@@ -105,6 +110,8 @@ void glPolygonMode(GLenum face, GLenum mode);
 void glEnable(GLenum cap);
 void glDisable(GLenum cap);
 void glBlendFunc(GLenum sfactor, GLenum dfactor);
+void glShadeModel(GLenum mode);
+void glLineStipple(GLint factor, GLushort pattern);
 
 GLenum glGetError(void);
 const GLubyte *glGetString(GLenum name);

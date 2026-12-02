@@ -27,6 +27,7 @@ Tek kullanıcılı, yerel çalışan bir Web IDE. Tarayıcı arayüzü yerel bir
 
 - **Legacy profil** (FreeGLUT + GLU, compatibility context) şu çağrıları eksiksiz destekler:
   `glBegin glEnd glVertex2f glVertex3f glColor3f glColor4f glClearColor glMatrixMode glLoadIdentity glTranslatef glRotatef glScalef glOrtho glLineWidth glPointSize glPolygonMode glFlush`
+  (tarayıcı modu ayrıca: `glShadeModel` (GL_FLAT/GL_SMOOTH), `glLineStipple` + `GL_LINE_STIPPLE` — 2026-12-02, kullanıcı programında eksik bulundu)
   ve FreeGLUT: `glutInit glutCreateWindow glutDisplayFunc glutTimerFunc` (+ yaygın callback'ler).
 - **Modern profil** (GLFW + GLAD, 3.3 core): GLSL shader derleme/link, VAO, VBO, EBO.
 - İki profil asla aynı context'te zorla çalıştırılmaz; şablon, CMake yapılandırması ve link listesi profile özeldir.

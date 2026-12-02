@@ -39,6 +39,30 @@ async function insertCode(page: Page, text: string) {
   }
 }
 
+/** Canvas'ta yatay bir satır: beyaz (çizgi) piksel oranı ve kesik sayısı — glLineStipple doğrulaması için. */
+async function canvasRow(page: Page, yFrac: number): Promise<{ lit: number; runs: number }> {
+  const png = (await page.getByLabel(/Program penceresi/).screenshot()).toString("base64");
+  return page.evaluate(async ([b64, yf]) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${b64}`;
+    await img.decode();
+    const c = new OffscreenCanvas(img.width, img.height);
+    const ctx = c.getContext("2d")!;
+    ctx.drawImage(img, 0, 0);
+    // Çizgi x ∈ [-0.9, 0.9] NDC → genişliğin %5–%95'i
+    const x0 = Math.round(img.width * 0.05), x1 = Math.round(img.width * 0.95);
+    const d = ctx.getImageData(x0, Math.round(img.height * (yf as number)), x1 - x0, 1).data;
+    let lit = 0, runs = 0, prev = false;
+    for (let i = 0; i < x1 - x0; i++) {
+      const on = d[i * 4] > 128 && d[i * 4 + 1] > 128 && d[i * 4 + 2] > 128;
+      if (on) lit++;
+      if (on && !prev) runs++;
+      prev = on;
+    }
+    return { lit: lit / (x1 - x0), runs };
+  }, [png, yFrac] as const);
+}
+
 async function showTerminal(page: Page) {
   await page.getByRole("tab", { name: "Terminal" }).click();
 }
@@ -318,3 +342,56 @@ test("bir kez açılıp derlendikten sonra internet olmadan da açılır, derler
     await context.setOffline(false);
   }
 });
+
+test("glLineStipple ve glShadeModel(GL_FLAT): masaüstü GPU ile aynı sonuç", async ({ page }) => {
+  await openWeb(page);
+  await createProject(page, uniqueName("desen"), "Çizgi deseni ve düz gölgeleme (statik)");
+  await button(page, "Çalıştır").click();
+  await expect(page.getByLabel(/Program penceresi/)).toBeVisible({ timeout: 120_000 });
+  // GL_FLAT: üçgen son köşesinin rengi (masaüstü referansı 0,0,255)
+  await expect.poll(async () => near(await canvasCenter(page), [0, 0, 255], 12), { timeout: 20_000 }).toBe(true);
+  // 0x00FF × 4: 32 px çizgi / 32 px boşluk → satırın ~yarısı dolu, ~12 kesik (masaüstü: %51, 12)
+  const row = await canvasRow(page, (1 + 0.55) / 2);
+  expect(row.lit).toBeGreaterThan(0.4);
+  expect(row.lit).toBeLessThan(0.62);
+  expect(row.runs).toBeGreaterThanOrEqual(10);
+  expect(row.runs).toBeLessThanOrEqual(13);
+});
+
+test("klasik Legacy programı (windows.h koruması, gl/glu/glut başlıkları, GL_FLAT, desenli GL_LINE_LOOP) derlenir ve çizer", async ({ page }) => {
+  await openWeb(page);
+  await createProject(page, uniqueName("klasik"));
+  await page.locator(".monaco-editor .view-lines").first().click();
+  await page.keyboard.press("Control+A");
+  await page.keyboard.press("Delete");
+  await insertCode(page, [
+    "#ifdef _WIN32",
+    "#include <windows.h>",
+    "#endif",
+    "#include <GL/gl.h>",
+    "#include <GL/glu.h>",
+    "#include <GL/glut.h>",
+    "#include <stdlib.h>",
+    "static void kare(void) { glBegin(GL_LINE_LOOP); glVertex2f(-30, -30); glVertex2f(30, -30); glVertex2f(30, 30); glVertex2f(-30, 30); glEnd(); }",
+    "static void display(void) {",
+    "glClear(GL_COLOR_BUFFER_BIT); glColor3f(1, 1, 1); glLoadIdentity(); kare();",
+    "glEnable(GL_LINE_STIPPLE); glLineStipple(1, 0xF0F0); glLoadIdentity(); glScalef(0.5f, 0.5f, 1); kare(); glDisable(GL_LINE_STIPPLE);",
+    "glFlush(); }",
+    "static void reshape(int w, int h) { glViewport(0, 0, (GLsizei)w, (GLsizei)h); glMatrixMode(GL_PROJECTION); glLoadIdentity();",
+    "glOrtho(-50, 50, -50, 50, -1, 1); glMatrixMode(GL_MODELVIEW); }",
+    "static void keyboard(unsigned char key, int x, int y) { (void)x; (void)y; if (key == 27) exit(0); }",
+    "int main(int argc, char **argv) { glutInit(&argc, argv); glutInitDisplayMode(GLUT_SINGLE | GLUT_RGB);",
+    "glutInitWindowSize(500, 500); glutInitWindowPosition(100, 100); glutCreateWindow(argv[0]);",
+    "glClearColor(0, 0, 0, 0); glShadeModel(GL_FLAT);",
+    "glutDisplayFunc(display); glutReshapeFunc(reshape); glutKeyboardFunc(keyboard); glutMainLoop(); return 0; }",
+    "",
+  ].join("\n"));
+  await button(page, "Çalıştır").click();
+  await expect(page.getByLabel(/Program penceresi/)).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByRole("tab", { name: /Sorunlar \(0\)/ })).toBeVisible();
+  // Dış kare düz: kenar satırı (y = 30 → %20 yukarıdan) beyaz; iç kare desenli: kenarı (y = 15 → %35) kesik kesik
+  await expect.poll(async () => (await canvasRow(page, 0.5 - 0.3)).runs, { timeout: 20_000 }).toBe(1);
+  const inner = await canvasRow(page, 0.5 - 0.15);
+  expect(inner.runs).toBeGreaterThan(3);
+});
+

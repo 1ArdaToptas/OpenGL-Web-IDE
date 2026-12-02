@@ -1,20 +1,29 @@
 // OpenGL 1.x (compatibility) taklidi — WebGL2 ile çizer. Köşeler CPU'da kırpma uzayına dönüştürülür;
 // ilkeller geometry.ts ile üçgen/çizgi/noktaya çevrilir (glPolygonMode(GL_LINE) ve glLineWidth > 1 dahil).
-import { GL, type Segment, type Vertex, primitiveToGeometry, thickSegment } from "./geometry";
+import { GL, type Segment, type Vertex, primitiveToGeometry, stippleDistances, thickSegment } from "./geometry";
 import * as M from "./matrix";
 
 const C = {
   DEPTH_BUFFER_BIT: 0x100, COLOR_BUFFER_BIT: 0x4000, MODELVIEW: 0x1700, PROJECTION: 0x1701,
   BLEND: 0x0be2, DEPTH_TEST: 0x0b71, VIEWPORT: 0x0ba2, VENDOR: 0x1f00, RENDERER: 0x1f01, VERSION: 0x1f02,
-  RGBA: 0x1908,
+  RGBA: 0x1908, FLAT: 0x1d00, LINE_STIPPLE: 0x0b24,
 } as const;
 
+// aDist: glLineStipple için çizgi boyunca piksel uzaklığı (yalnız desenli çizgilerde dolu; köşeler NDC'de, w=1,
+// böylece ekranda doğrusal enterpolasyon olur). Desen biti 0 olan pikseller atılır — OpenGL 1.x kuralı.
 const VS = `#version 300 es
-in vec4 aPos; in vec4 aColor; uniform float uPointSize; out vec4 vColor;
-void main() { gl_Position = aPos; gl_PointSize = uPointSize; vColor = aColor; }`;
+in vec4 aPos; in vec4 aColor; in float aDist; uniform float uPointSize; out vec4 vColor; out float vDist;
+void main() { gl_Position = aPos; gl_PointSize = uPointSize; vColor = aColor; vDist = aDist; }`;
 const FS = `#version 300 es
-precision mediump float; in vec4 vColor; out vec4 outColor;
-void main() { outColor = vColor; }`;
+precision highp float; precision highp int;
+in vec4 vColor; in float vDist; uniform int uStipple; uniform int uPattern; uniform float uFactor; out vec4 outColor;
+void main() {
+  if (uStipple == 1) {
+    int bit = int(floor(vDist / uFactor)) % 16;
+    if (((uPattern >> bit) & 1) == 0) discard;
+  }
+  outColor = vColor;
+}`;
 
 type Canvas = HTMLCanvasElement | OffscreenCanvas;
 
@@ -31,6 +40,13 @@ export class LegacyGL {
   private aPos: number;
   private aColor: number;
   private uPointSize: WebGLUniformLocation | null;
+  private aDist: number;
+  private distVbo: WebGLBuffer;
+  private uStipple: WebGLUniformLocation | null;
+  private uPattern: WebGLUniformLocation | null;
+  private uFactor: WebGLUniformLocation | null;
+  private flat = false;
+  private stipple = { on: false, factor: 1, pattern: 0xffff };
   private stacks: Record<number, M.Mat4[]> = { [C.MODELVIEW]: [M.identity()], [C.PROJECTION]: [M.identity()] };
   private matrixMode: number = C.MODELVIEW;
   private color: [number, number, number, number] = [1, 1, 1, 1];
@@ -54,6 +70,11 @@ export class LegacyGL {
     this.aPos = gl.getAttribLocation(this.program, "aPos");
     this.aColor = gl.getAttribLocation(this.program, "aColor");
     this.uPointSize = gl.getUniformLocation(this.program, "uPointSize");
+    this.aDist = gl.getAttribLocation(this.program, "aDist");
+    this.distVbo = gl.createBuffer()!;
+    this.uStipple = gl.getUniformLocation(this.program, "uStipple");
+    this.uPattern = gl.getUniformLocation(this.program, "uPattern");
+    this.uFactor = gl.getUniformLocation(this.program, "uFactor");
     this.viewport = [0, 0, canvas.width, canvas.height];
     gl.viewport(...this.viewport);
   }
@@ -95,12 +116,25 @@ export class LegacyGL {
     this.begin.verts.push([cx, cy, cz, cw, ...this.color]);
   }
 
-  private draw(primitive: number, verts: Vertex[]) {
+  /** dist verilirse çizgi deseni (glLineStipple) uygulanır; köşe başına bir uzaklık. */
+  private draw(primitive: number, verts: Vertex[], dist?: number[]) {
     if (!verts.length) return;
     const gl = this.gl;
+    gl.useProgram(this.program);
+    if (dist) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.distVbo);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(dist), gl.STREAM_DRAW);
+      gl.enableVertexAttribArray(this.aDist);
+      gl.vertexAttribPointer(this.aDist, 1, gl.FLOAT, false, 0, 0);
+      gl.uniform1i(this.uPattern, this.stipple.pattern);
+      gl.uniform1f(this.uFactor, this.stipple.factor);
+    } else {
+      gl.disableVertexAttribArray(this.aDist);
+      gl.vertexAttrib1f(this.aDist, 0);
+    }
+    gl.uniform1i(this.uStipple, dist ? 1 : 0);
     const data = new Float32Array(verts.length * 8);
     verts.forEach((v, i) => data.set(v, i * 8));
-    gl.useProgram(this.program);
     gl.uniform1f(this.uPointSize, this.pointSize);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
     gl.bufferData(gl.ARRAY_BUFFER, data, gl.STREAM_DRAW);
@@ -111,19 +145,29 @@ export class LegacyGL {
     gl.drawArrays(primitive, 0, verts.length);
   }
 
-  private drawLines(segments: Segment[]) {
-    if (this.lineWidth <= 1) return this.draw(this.gl.LINES, segments.flat());
+  private drawLines(segments: Segment[], continuous: boolean) {
+    if (!segments.length) return;
     const size: [number, number] = [this.viewport[2], this.viewport[3]];
-    this.draw(this.gl.TRIANGLES, segments.flatMap(([a, b]) => thickSegment(a, b, this.lineWidth, size)));
+    // Desen yalnız tüm köşeler kameranın önündeyken (w > 0): uzaklık ekranda (NDC) hesaplanır
+    const stippled = this.stipple.on && segments.every(([a, b]) => a[3] > 0 && b[3] > 0);
+    const dist = stippled ? stippleDistances(segments, size, continuous) : null;
+    const ndc = (p: Vertex): Vertex => [p[0] / p[3], p[1] / p[3], p[2] / p[3], 1, p[4], p[5], p[6], p[7]];
+    if (this.lineWidth <= 1) {
+      const verts = stippled ? segments.flatMap(([a, b]) => [ndc(a), ndc(b)]) : segments.flat();
+      return this.draw(this.gl.LINES, verts, dist?.flat());
+    }
+    const verts = segments.flatMap(([a, b]) => thickSegment(a, b, this.lineWidth, size));
+    // thickSegment: parça başına [a1, a2, b1, b1, a2, b2]
+    this.draw(this.gl.TRIANGLES, verts, dist?.flatMap(([da, db]) => [da, da, db, db, da, db]));
   }
 
   private end() {
     if (!this.begin) return;
     const { mode, verts } = this.begin;
     this.begin = null;
-    const g = primitiveToGeometry(mode, verts, this.polygonMode);
+    const g = primitiveToGeometry(mode, verts, this.polygonMode, { flat: this.flat });
     this.draw(this.gl.TRIANGLES, g.triangles);
-    this.drawLines(g.lines);
+    this.drawLines(g.lines, mode !== GL.LINES);
     this.draw(this.gl.POINTS, g.points);
   }
 
@@ -188,8 +232,11 @@ export class LegacyGL {
       glLineWidth: (w: number) => void (this.lineWidth = Math.max(0.1, w)),
       glPointSize: (s: number) => void (this.pointSize = Math.max(0.1, s)),
       glPolygonMode: (_face: number, mode: number) => void (this.polygonMode = mode),
-      glEnable: (c: number) => cap(c) && gl.enable(cap(c)),
-      glDisable: (c: number) => cap(c) && gl.disable(cap(c)),
+      glEnable: (c: number) => (c === C.LINE_STIPPLE ? void (this.stipple.on = true) : cap(c) && gl.enable(cap(c))),
+      glDisable: (c: number) => (c === C.LINE_STIPPLE ? void (this.stipple.on = false) : cap(c) && gl.disable(cap(c))),
+      glShadeModel: (mode: number) => void (this.flat = mode === C.FLAT),
+      glLineStipple: (factor: number, pattern: number) =>
+        void (this.stipple = { ...this.stipple, factor: Math.min(256, Math.max(1, factor)), pattern: pattern & 0xffff }),
       glBlendFunc: (s: number, d: number) => gl.blendFunc(s, d), // sabit değerleri WebGL ile aynı
 
       glGetError: () => 0,

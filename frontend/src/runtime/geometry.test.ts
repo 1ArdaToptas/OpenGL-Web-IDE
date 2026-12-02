@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GL, primitiveToGeometry, thickSegment, type Vertex } from "./geometry";
+import { GL, primitiveToGeometry, stippleDistances, thickSegment, type Vertex } from "./geometry";
 import * as M from "./matrix";
 
 const v = (x: number, y: number): Vertex => [x, y, 0, 1, 1, 1, 1, 1];
@@ -89,5 +89,69 @@ describe("thickSegment", () => {
     const tris = thickSegment(a, b, 3, [100, 100]);
     expect(tris[0].slice(4)).toEqual([1, 0, 0, 1]);
     expect(tris[2].slice(4)).toEqual([0, 0, 1, 1]);
+  });
+});
+
+// Renkli köşe: rengi id'den (kırmızı kanalı = id/10) — hangi köşenin rengi kullanıldı anlaşılsın
+const cv = (id: number, x = id, y = 0): Vertex => [x, y, 0, 1, id / 10, 0, 0, 1];
+const red = (p: Vertex) => Math.round(p[4] * 10);
+
+describe("glShadeModel(GL_FLAT): ilkel, belirleyici (provoking) köşenin rengini alır", () => {
+  const flat = { flat: true };
+
+  it("GL_TRIANGLES: her üçgen son köşesinin rengiyle", () => {
+    const g = primitiveToGeometry(GL.TRIANGLES, [cv(1), cv(2), cv(3), cv(4), cv(5), cv(6)], GL.FILL, flat);
+    expect(g.triangles.map(red)).toEqual([3, 3, 3, 6, 6, 6]);
+    expect(g.triangles.map((p) => p[0])).toEqual([1, 2, 3, 4, 5, 6]); // konumlar değişmez
+  });
+
+  it("GL_TRIANGLE_STRIP ve GL_TRIANGLE_FAN: i. üçgen i+2. köşenin rengiyle", () => {
+    expect(primitiveToGeometry(GL.TRIANGLE_STRIP, [cv(1), cv(2), cv(3), cv(4)], GL.FILL, flat).triangles.map(red))
+      .toEqual([3, 3, 3, 4, 4, 4]);
+    expect(primitiveToGeometry(GL.TRIANGLE_FAN, [cv(1), cv(2), cv(3), cv(4)], GL.FILL, flat).triangles.map(red))
+      .toEqual([3, 3, 3, 4, 4, 4]);
+  });
+
+  it("GL_QUADS son, GL_POLYGON ilk köşenin rengiyle", () => {
+    expect(new Set(primitiveToGeometry(GL.QUADS, [cv(1), cv(2), cv(3), cv(4)], GL.FILL, flat).triangles.map(red)))
+      .toEqual(new Set([4]));
+    expect(new Set(primitiveToGeometry(GL.POLYGON, [cv(1), cv(2), cv(3), cv(4), cv(5)], GL.FILL, flat).triangles.map(red)))
+      .toEqual(new Set([1]));
+  });
+
+  it("çizgiler: GL_LINES ikinci köşe; şerit i+1; döngünün kapanış parçası ilk köşe", () => {
+    const seg = (mode: number, n: number) =>
+      primitiveToGeometry(mode, [...Array(n)].map((_, i) => cv(i + 1)), GL.FILL, flat).lines.map((s) => s.map(red));
+    expect(seg(GL.LINES, 4)).toEqual([[2, 2], [4, 4]]);
+    expect(seg(GL.LINE_STRIP, 3)).toEqual([[2, 2], [3, 3]]);
+    expect(seg(GL.LINE_LOOP, 3)).toEqual([[2, 2], [3, 3], [1, 1]]);
+  });
+
+  it("tel kafes (GL_LINE) kenarları da çokgenin rengini alır", () => {
+    const g = primitiveToGeometry(GL.TRIANGLES, [cv(1), cv(2), cv(3)], GL.LINE, flat);
+    expect(g.lines.flat().map(red)).toEqual([3, 3, 3, 3, 3, 3]);
+  });
+
+  it("varsayılan (GL_SMOOTH) renkleri köşe köşe korur", () => {
+    expect(primitiveToGeometry(GL.TRIANGLES, [cv(1), cv(2), cv(3)], GL.FILL).triangles.map(red)).toEqual([1, 2, 3]);
+  });
+});
+
+describe("stippleDistances (glLineStipple sayacı, piksel)", () => {
+  // NDC'de 0.5 birim, 200 px genişlikte 50 px
+  const a = cv(1, -0.5), b = cv(2, 0), c = cv(3, 0.5);
+
+  it("şeritte sayaç parçalar boyunca sürer", () => {
+    expect(stippleDistances([[a, b], [b, c]], [200, 200], true)).toEqual([[0, 50], [50, 100]]);
+  });
+
+  it("GL_LINES'ta her parça sıfırdan başlar", () => {
+    expect(stippleDistances([[a, b], [b, c]], [200, 200], false)).toEqual([[0, 50], [0, 50]]);
+  });
+
+  it("w ile bölünmüş (NDC) konumu kullanır", () => {
+    const far: Vertex = [0, 0, 0, 2, 1, 1, 1, 1];
+    const far2: Vertex = [1, 0, 0, 2, 1, 1, 1, 1]; // NDC x = 0.5 → 50 px
+    expect(stippleDistances([[far, far2]], [200, 200], true)).toEqual([[0, 50]]);
   });
 });

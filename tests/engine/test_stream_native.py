@@ -52,10 +52,15 @@ def test_window_found_by_pid_and_captured_correctly(tmp_path, templates_dir, tc,
         assert pid.value in job.process_ids()
         cap = WindowCapture(hwnd)
         time.sleep(0.3)
-        frame = cap.grab()
+        # Yeni yakalayıcının ilk karesi boş (siyah) gelebilir (docs/research/WEBRTC.md): dolu kareyi bekle
+        for _ in range(20):
+            frame = cap.grab()
+            px = frame.pixel(frame.width // 2, frame.height // 2)
+            if px != (0, 0, 0):
+                break
+            time.sleep(0.2)
         # DPI farkında olan (GLFW) ve olmayan (FreeGLUT) pencereler aynı mantıksal boyutta yakalanmalı
         assert (frame.width, frame.height) == (800, 600)
-        px = frame.pixel(frame.width // 2, frame.height // 2)
         assert px != BACKGROUND
         assert all(abs(a - b) <= TOLERANCE for a, b in zip(px, REFERENCE[profile])), px
         cap.close()

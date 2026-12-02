@@ -1,6 +1,5 @@
 """Gerçek MSYS2 toolchain ve GPU ile uçtan uca derleme/çalıştırma (TEST-PLAN §2-3)."""
 import re
-import threading
 import time
 
 import pytest
@@ -54,8 +53,14 @@ def _capture_center(job, timeout=15.0):
     time.sleep(0.7)  # ilk kareler çizilsin
     cap = WindowCapture(hwnd)
     try:
-        frame = cap.grab()
-        return frame.pixel(frame.width // 2, frame.height // 2)
+        # Yeni bir yakalayıcının ilk karesi boş (siyah) gelebilir (docs/research/WEBRTC.md): dolu kareyi bekle
+        for _ in range(20):
+            frame = cap.grab()
+            px = frame.pixel(frame.width // 2, frame.height // 2)
+            if px != (0, 0, 0):
+                return px
+            time.sleep(0.2)
+        return px
     finally:
         cap.close()
 
@@ -92,6 +97,7 @@ EXAMPLE_REFERENCE = {
     ("legacy", "baslangic"): (255, 128, 0),  # turuncu üçgen
     ("legacy", "sekiller"): (51, 204, 76),  # ortadaki dolu yeşil kare
     ("legacy", "donen-ucgen"): (69, 70, 116),  # dönen üçgenin (dönüşten bağımsız) merkezi
+    ("legacy", "cizgi-deseni"): (0, 0, 255),  # GL_FLAT: üçgen son köşesinin (mavi) rengiyle
 }
 
 
@@ -196,7 +202,12 @@ def test_running_program_can_be_stopped(tmp_path, templates_dir, tc):
     assert _build(proj, tc, templates_dir)[0].ok
     out = Output()
     job = RunJob(proj, tc, on_output=out, limits=Limits(timeout_s=30))
-    threading.Timer(2.0, job.stop).start()
-    r = job.run()
+    job.start()
+    # Sabit süre yerine programın gerçekten çalıştığını (ilk çıktısını) bekle: GPU bağlamı yükte yavaş açılabilir
+    deadline = time.monotonic() + 15
+    while "GL_RENDERER:" not in out.text and time.monotonic() < deadline:
+        time.sleep(0.1)
+    assert "GL_RENDERER:" in out.text, out.text
+    job.stop()
+    r = job.wait()
     assert r.reason == "killed"
-    assert "GL_RENDERER:" in out.text

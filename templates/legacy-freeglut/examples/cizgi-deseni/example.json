@@ -1,0 +1,5 @@
+{
+  "title": "Çizgi deseni ve düz gölgeleme",
+  "description": "glLineStipple ile kesikli çizgiler ve glShadeModel(GL_FLAT): her üçgen son köşesinin rengini alır.",
+  "kind": "statik"
+}
