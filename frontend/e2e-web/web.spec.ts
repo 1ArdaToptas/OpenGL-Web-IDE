@@ -559,3 +559,13 @@ test("display list + kırpma düzlemi + çokgen deseni + kenar bayrağı", async
   expect(await around(0.9)).toBeLessThan(80); // gizli sağ kenar
   expect(await around(0.6)).toBeGreaterThan(150); // görünen sol kenar
 });
+
+test("sekme simgesi (favicon) logodan; dosya yüklenir", { tag: "@tum-tarayicilar" }, async ({ page }) => {
+  await openWeb(page);
+  const href = await page.locator('link[rel="icon"]').getAttribute("href");
+  expect(href).toMatch(/favicon.*\.png$/);
+  const res = await page.request.get(new URL(href!, page.url()).href);
+  expect(res.status()).toBe(200);
+  expect(res.headers()["content-type"]).toContain("image/png");
+  expect((await res.body()).length).toBeGreaterThan(1000);
+});
