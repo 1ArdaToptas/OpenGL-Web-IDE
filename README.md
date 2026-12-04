@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="frontend/src/assets/logo.png" alt="OpenGL Web IDE logosu" height="96">
+</p>
+
 # OpenGL Web IDE
 
 Tarayıcıda C/C++ OpenGL kodu yazıp **kendi bilgisayarınızda** (MinGW-w64 + CMake, yerel GPU) derleyip çalıştıran yerel IDE.
