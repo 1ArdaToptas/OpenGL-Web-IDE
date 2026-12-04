@@ -4,8 +4,8 @@ import { PALETTES, contrast } from "./palettes";
 const ids = Object.keys(PALETTES);
 
 describe("tema paletleri (tek kaynak)", () => {
-  it("yedi tema: iki mevcut + beş yeni", () => {
-    expect(ids).toEqual(["standart", "sakura", "acik", "orman", "gokyuzu", "matrix", "valve"]);
+  it("sekiz tema", () => {
+    expect(ids).toEqual(["standart", "sakura", "acik", "orman", "gokyuzu", "matrix", "valve", "lila"]);
   });
 
   it("kontrast hesabı WCAG formülüyle", () => {

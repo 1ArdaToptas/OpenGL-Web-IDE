@@ -7,7 +7,7 @@ const memory = () => {
 };
 
 describe("temalar", () => {
-  it("yedi tema: mevcut ikisi + beş yeni; Türkçe adları ve açık/koyu bilgisiyle", () => {
+  it("sekiz tema; Türkçe adları ve açık/koyu bilgisiyle", () => {
     expect(THEMES.map((t) => [t.id, t.label, t.dark])).toEqual([
       ["standart", "Standart (koyu)", true],
       ["sakura", "Sakura (toz pembe)", false],
@@ -16,6 +16,7 @@ describe("temalar", () => {
       ["gokyuzu", "Gökyüzü", false],
       ["matrix", "Koyu yeşil", true],
       ["valve", "Endüstri", true],
+      ["lila", "Lila", false],
     ]);
     // Seçicide küçük önizleme: zemin, panel, vurgu
     expect(THEMES.find((t) => t.id === "matrix")!.preview).toEqual(["#020a04", "#1d6b37", "#00e63b"]);

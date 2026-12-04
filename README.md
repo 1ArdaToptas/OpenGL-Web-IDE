@@ -114,7 +114,7 @@ Modern profilin `while` döngüsü tarayıcının JSPI özelliğini kullanır (g
 - **Hatalı satır belirgin:** Sorunlar'da "Satır N" etiketi; editörde satır vurgusu, kırmızı satır numarası ve satır sonunda "N. satırda hata" notu.
 - **Kütüphane var mı:** her `#include` satırının sonunda kütüphanenin IDE'de olup olmadığı (✓ var, ✗ yok + ne yapılacağı) yazar.
 - **GLAUX:** eski ders kitabı örneklerindeki `GL/glaux.h` iki modda da çalışır (GLUT üzerinden; ayrıntı `templates/legacy-freeglut/include/GL/glaux.h`).
-- **Temalar (7):** araç çubuğundaki renk kutucuklu düğmeden Standart (koyu), Sakura (toz pembe), Standart açık, Orman, Gökyüzü, Koyu yeşil, Endüstri. Paneller, editör, terminal ve kaydırma çubukları birlikte değişir; yazılan kod kaybolmaz; seçim bu tarayıcıda hatırlanır. Renkler tek dosyada (`frontend/src/features/theme/palettes.ts`) ve okunabilirlik (WCAG AA) testle ölçülür.
+- **Temalar (8):** araç çubuğundaki renk kutucuklu düğmeden Standart (koyu), Sakura (toz pembe), Standart açık, Orman, Gökyüzü, Koyu yeşil, Endüstri, Lila. Paneller, editör, terminal ve kaydırma çubukları birlikte değişir; yazılan kod kaybolmaz; seçim bu tarayıcıda hatırlanır. Renkler tek dosyada (`frontend/src/features/theme/palettes.ts`) ve okunabilirlik (WCAG AA) testle ölçülür.
 - **Tanıtım turu:** ilk girişte 5 adımlık kısa tur (yeni proje, projeler ve örnekler, çalıştır, çıktı ve hatalar, arayüz). İleri/Geri/Geç; araç çubuğundaki **?** ile yeniden açılır.
 - **Ders örnekleri:** Yeni proje penceresinin Örnek listesinde "Ders 1–8" (nokta/çizgiden klavye-fare-animasyona), kodları Türkçe açıklamalı.
 

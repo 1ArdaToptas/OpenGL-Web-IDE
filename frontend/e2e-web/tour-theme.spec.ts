@@ -1,4 +1,4 @@
-// Tanıtım turu ve 7 temalı tasarım sistemi — tarayıcı modu, backend yok.
+// Tanıtım turu ve 8 temalı tasarım sistemi — tarayıcı modu, backend yok.
 import { type Page, expect, test } from "@playwright/test";
 import { PALETTES, contrast } from "../src/features/theme/palettes";
 
@@ -108,7 +108,7 @@ test.describe("tanıtım turu", () => {
 test.describe("temalar", () => {
   test.beforeEach(({ page }) => skipTour(page));
 
-  test("7 tema tek tıkla seçilir: paneller, editör, terminal değişir; yazılan kod kaybolmaz; okunabilirlik yeterli", ALL, async ({ page }) => {
+  test("8 tema tek tıkla seçilir: paneller, editör, terminal değişir; yazılan kod kaybolmaz; okunabilirlik yeterli", ALL, async ({ page }) => {
     await openWeb(page);
     await page.getByRole("button", { name: "Yeni proje" }).click();
     const d = page.getByRole("dialog", { name: "Yeni proje" });
@@ -121,8 +121,8 @@ test.describe("temalar", () => {
 
     await page.getByRole("button", { name: /^Tema: / }).click();
     const list = page.getByRole("listbox", { name: "Temalar" });
-    await expect(list.getByRole("option")).toHaveCount(7);
-    await expect(list.locator("[data-swatch]")).toHaveCount(21); // her temada 3 renk önizlemesi
+    await expect(list.getByRole("option")).toHaveCount(8);
+    await expect(list.locator("[data-swatch]")).toHaveCount(24); // her temada 3 renk önizlemesi
     await page.keyboard.press("Escape");
 
     for (const [id, p] of Object.entries(PALETTES)) {
@@ -150,8 +150,8 @@ test.describe("temalar", () => {
     await expect(editorText(page)).toContainText("kaydedilmemis-tema-testi");
 
     await page.reload();
-    await expect(page.getByRole("button", { name: "Tema: Endüstri" })).toBeVisible();
-    await expect.poll(() => style(page, "body", "background-color")).toBe(rgb(PALETTES.valve.ui.bg));
+    await expect(page.getByRole("button", { name: "Tema: Lila" })).toBeVisible(); // son seçilen tema
+    await expect.poll(() => style(page, "body", "background-color")).toBe(rgb(PALETTES.lila.ui.bg));
   });
 
   test("mobil ekranda tema listesi ekrana sığar ve seçim çalışır", ALL, async ({ page }) => {

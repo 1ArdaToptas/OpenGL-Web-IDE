@@ -170,6 +170,25 @@ export const PALETTES = {
       ...ansi({ red: "#ef5d55", green: "#8fc96a", yellow: "#f2c14e", blue: "#7ab8d6", magenta: "#d99ac5", cyan: "#7ec0b0", white: "#ece6da" }),
     },
   },
+  lila: {
+    label: "Lila",
+    dark: false,
+    ui: {
+      bg: "#efe7f9", surface: "#e2d4f3", surface2: "#d3bfec", border: "#bfa3e2", borderStrong: "#9a76cc",
+      fg: "#2a1840", fgMuted: "#563f74", accent: "#6b3fa0", onAccent: "#ffffff", danger: "#9c1530", onDanger: "#ffffff",
+      warning: "#733f00", info: "#1f4a94", ring: "#7c4dbf", stage: "#dccdef", scrim: "rgb(42 24 64 / 0.42)",
+      scrollbar: "#9a76cc", glow: "none",
+    },
+    editor: { bg: "#f6f1fc", fg: "#2a1840", lineHighlight: "#ebe1f7", lineNumber: "#75628f", selection: "#dac8f1", cursor: "#6b3fa0" },
+    syntax: {
+      function: "7A4F00", keyword: "6B2FA8", control: "A3176B", type: "0F6666", constant: "1F4A94", number: "2E6B2E",
+      string: "A3301C", comment: "6B5C7E", identifier: "2A1840", delimiter: "4E3D66",
+    },
+    terminal: {
+      background: "#efe7f9", foreground: "#2a1840", cursor: "#6b3fa0", selectionBackground: "#dac8f1", black: "#2a1840",
+      ...ansi({ red: "#9c1530", green: "#2e6b2e", yellow: "#733f00", blue: "#1f4a94", magenta: "#6b2fa8", cyan: "#0f6666", white: "#563f74" }),
+    },
+  },
 } satisfies Record<string, Palette>;
 
 export type ThemeId = keyof typeof PALETTES;
