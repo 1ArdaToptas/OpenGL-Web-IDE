@@ -77,7 +77,7 @@ if (token) {
       canvas.height = 600;
       canvas.tabIndex = 0;
       canvas.setAttribute("aria-label", "Program penceresi (tıklayın veya odaklayıp tuşa basın)");
-      canvas.className = "max-h-full max-w-full border border-border bg-black outline-none focus-visible:outline-info";
+      canvas.className = "max-h-full max-w-full border border-border bg-stage outline-none focus-visible:outline-info";
       canvasHost.replaceChildren(canvas);
       return canvas;
     },

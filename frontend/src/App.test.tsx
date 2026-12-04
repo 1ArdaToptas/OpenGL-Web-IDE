@@ -84,6 +84,8 @@ beforeEach(() => {
   terminalWrites.length = 0;
   handlers = null;
   socketSend.mockClear();
+  localStorage.clear();
+  localStorage.setItem("oglide.tour", "done"); // tur ayrı testte; diğerlerinde kapalı
 });
 
 describe("App", () => {
@@ -373,5 +375,74 @@ describe("App", () => {
     const deps = makeDeps();
     render(<App token={null} mode="web" deps={deps} supportNote="Bu tarayıcı programları çalıştıramaz (eksik: WebGL2)." />);
     expect(await screen.findByRole("alert")).toHaveTextContent("eksik: WebGL2");
+  });
+  it("tanıtım turu ilk girişte açılır; Geç kalıcıdır; ? yeniden başlatır", async () => {
+    localStorage.removeItem("oglide.tour");
+    const deps = makeDeps();
+    render(<App token={null} mode="web" deps={deps} />);
+    const tour = await screen.findByRole("dialog", { name: "Tanıtım turu" });
+    expect(tour).toHaveTextContent("1/5");
+    expect(screen.getByRole("button", { name: "Yeni proje" })).toHaveAttribute("data-tour-active", "true");
+    await userEvent.click(within(tour).getByRole("button", { name: "Geç" }));
+    expect(screen.queryByRole("dialog", { name: "Tanıtım turu" })).not.toBeInTheDocument();
+    expect(localStorage.getItem("oglide.tour")).toBe("done");
+    await userEvent.click(screen.getByRole("button", { name: "Yardım: tanıtım turu" }));
+    expect(screen.getByRole("dialog", { name: "Tanıtım turu" })).toHaveTextContent("1/5");
+  });
+
+  it("ders: Başlat projeyi örnekten oluşturup açar, açmak tamamlatmaz; program başlayınca tamamlanır", async () => {
+    const deps = makeDeps();
+    const lesson = { name: "ders1-nokta-cizgi", profile: "legacy" };
+    (deps.api.listProjects as ReturnType<typeof vi.fn>)
+      .mockResolvedValueOnce([{ name: "ucgen", profile: "legacy" }])
+      .mockResolvedValueOnce([{ name: "ucgen", profile: "legacy" }])
+      .mockResolvedValue([{ name: "ucgen", profile: "legacy" }, lesson]);
+    render(<App token={null} mode="web" deps={deps} />);
+    await userEvent.click(await screen.findByRole("tab", { name: "Öğren" }));
+    expect(screen.getByText("8 dersten 0'ı tamamlandı")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Başlat: Nokta ve çizgi" }));
+    await waitFor(() => expect(deps.api.createProject).toHaveBeenCalledWith("ders1-nokta-cizgi", "legacy", "ders1-nokta-cizgi"));
+    await waitFor(() => expect(deps.api.tree).toHaveBeenCalledWith("ders1-nokta-cizgi"));
+    expect(await screen.findByRole("heading", { name: "1. Nokta ve çizgi" })).toBeInTheDocument();
+    expect(screen.getByText("8 dersten 0'ı tamamlandı")).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem("oglide.learn")!).last).toBe("ders1-nokta-cizgi");
+    act(() => handlers!.onStatus("connected"));
+    emit({ type: "job.started", jobId: "r1", kind: "run" });
+    expect(screen.getByText("8 dersten 1'i tamamlandı")).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem("oglide.learn")!).completed).toEqual(["ders1-nokta-cizgi"]);
+  });
+
+  it("ders: başka proje açıkken Çalıştır dersi açar ve derler; var olan ders projesi yeniden oluşturulmaz", async () => {
+    const deps = makeDeps();
+    (deps.api.listProjects as ReturnType<typeof vi.fn>).mockResolvedValue([
+      { name: "ucgen", profile: "legacy" },
+      { name: "ders2-ucgen-renk", profile: "legacy" },
+    ]);
+    render(<App token={null} mode="web" deps={deps} />);
+    await userEvent.click(await screen.findByRole("tab", { name: "Öğren" }));
+    await userEvent.click(screen.getByRole("button", { name: "Ayrıntı: Üçgen ve renkler" }));
+    expect(screen.getByText(/önce yükle/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Dersi çalıştır" }));
+    await waitFor(() => expect(deps.api.tree).toHaveBeenCalledWith("ders2-ucgen-renk"));
+    act(() => handlers!.onStatus("connected"));
+    await waitFor(() => expect(deps.api.build).toHaveBeenCalledWith("ders2-ucgen-renk", expect.anything()));
+    expect(deps.api.createProject).not.toHaveBeenCalled();
+  });
+  it("aynı dosya adlı başka projeye geçince editör yeni projenin dosyasını açar (eski sekme kalıntısı yok)", async () => {
+    const deps = makeDeps({
+      listProjects: vi.fn().mockResolvedValue([
+        { name: "ucgen", profile: "legacy" },
+        { name: "kare", profile: "legacy" },
+      ]),
+    });
+    (deps.api.readFile as ReturnType<typeof vi.fn>).mockImplementation(async (project: string) => ({
+      path: "src/main.c",
+      content: `/* ${project} */`,
+    }));
+    render(<App token="tok" deps={deps} />);
+    await userEvent.selectOptions(await screen.findByLabelText("Proje"), "ucgen");
+    expect(await screen.findByLabelText("editör src/main.c")).toHaveValue("/* ucgen */");
+    await userEvent.selectOptions(screen.getByLabelText("Proje"), "kare");
+    await waitFor(() => expect(screen.getByLabelText("editör src/main.c")).toHaveValue("/* kare */"));
   });
 });

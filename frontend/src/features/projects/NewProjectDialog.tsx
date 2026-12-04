@@ -34,7 +34,7 @@ export function NewProjectDialog({ examples, onCreate, onClose }: Props) {
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/60" onKeyDown={(e) => e.key === "Escape" && onClose()}>
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-scrim" onKeyDown={(e) => e.key === "Escape" && onClose()}>
       <form
         role="dialog"
         aria-modal="true"

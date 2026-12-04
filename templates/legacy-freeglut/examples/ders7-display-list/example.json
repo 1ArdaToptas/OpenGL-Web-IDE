@@ -1,0 +1,1 @@
+{ "title": "Ders 7: Display list", "description": "glGenLists, glNewList/glEndList ile bir kez kaydedip glCallList ile tekrar tekrar çizmek.", "kind": "statik" }

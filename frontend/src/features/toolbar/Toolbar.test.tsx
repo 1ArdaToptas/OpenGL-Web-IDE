@@ -70,9 +70,15 @@ describe("Toolbar tema seçimi", () => {
   it("tema listesinden seçilen temayı bildirir", async () => {
     const onTheme = vi.fn();
     setup({ theme: "standart", onTheme });
-    const sel = screen.getByRole("combobox", { name: "Tema" });
-    expect(sel).toHaveValue("standart");
-    await userEvent.selectOptions(sel, "Sakura (toz pembe)");
+    await userEvent.click(screen.getByRole("button", { name: "Tema: Standart (koyu)" }));
+    await userEvent.click(screen.getByRole("option", { name: "Sakura (toz pembe)" }));
     expect(onTheme).toHaveBeenCalledWith("sakura");
+  });
+
+  it("? düğmesi yardımı (turu) açar", async () => {
+    const onHelp = vi.fn();
+    setup({ onHelp });
+    await userEvent.click(screen.getByRole("button", { name: "Yardım: tanıtım turu" }));
+    expect(onHelp).toHaveBeenCalled();
   });
 });

@@ -22,13 +22,15 @@ interface Props {
   web?: boolean;
   /** Projedeki dosya yolları ("src/x.h"): #include "x.h" bulunuyor mu */
   projectFiles?: string[];
-  /** Monaco tema adı (oglide-dark | oglide-sakura) */
+  /** Monaco tema adı (oglide-dark | oglide-sakura …) */
   theme?: string;
+  /** Kaydırma çubuğundaki hata/uyarı işaretlerinin renkleri (tema paletinden) */
+  ruler?: { error: string; warning: string };
 }
 
 type IEditor = Parameters<OnMount>[0];
 
-export function EditorPane({ path, value, markers, reveal, onChange, onSave, web = true, projectFiles = [], theme = "oglide-dark" }: Props) {
+export function EditorPane({ path, value, markers, reveal, onChange, onSave, web = true, projectFiles = [], theme = "oglide-dark", ruler }: Props) {
   const editorRef = useRef<IEditor | null>(null);
   const saveRef = useRef(onSave);
   const decorationsRef = useRef<ReturnType<IEditor["createDecorationsCollection"]> | null>(null);
@@ -55,10 +57,10 @@ export function EditorPane({ path, value, markers, reveal, onChange, onSave, web
       ...lineDecorations(markers, (line) => {
         const model = editorRef.current?.getModel();
         return model && line <= model.getLineCount() ? model.getLineMaxColumn(line) : 1;
-      }),
+      }, ruler),
       ...(isC ? includeDecorations(value, filesKey ? filesKey.split("|") : [], web) : []),
     ]);
-  }, [markers, value, path, web, filesKey, mounted]);
+  }, [markers, value, path, web, filesKey, mounted, ruler]);
 
   useEffect(() => {
     const ed = editorRef.current;

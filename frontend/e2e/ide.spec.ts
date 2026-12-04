@@ -12,6 +12,11 @@ import {
   uniqueName,
 } from "./helpers";
 
+// Tanıtım turu ilk girişte açılır; bu testlerde araya girmesin (turun kendisi e2e-web/learn.spec.ts)
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("oglide.tour", "done"));
+});
+
 test("legacy: oluştur → derle → çalıştır (GPU) → durdur", async ({ page }) => {
   await openIde(page);
   await createProject(page, uniqueName("legacy"), "Legacy");
@@ -138,7 +143,8 @@ test("editör VS Code Dark+ renkleriyle boyar; kod ve çıktı alanı yarı yar�
       "}",
     ].join("\n"),
   );
-  const colors = await page.evaluate(() => {
+  // Monaco satırları arka planda renklendirir: tüm renkler gelene dek bekle
+  const colors = () => page.evaluate(() => {
     const out: Record<string, string> = {};
     for (const span of document.querySelectorAll(".monaco-editor .view-line span span")) {
       const text = span.textContent?.replace(/ /g, " ").trim(); // Monaco boşlukları nbsp çizer
@@ -146,7 +152,7 @@ test("editör VS Code Dark+ renkleriyle boyar; kod ve çıktı alanı yarı yar�
     }
     return out;
   });
-  expect(colors).toMatchObject({
+  await expect.poll(colors).toMatchObject({
     glBegin: "rgb(220, 220, 170)", // fonksiyon
     ciz: "rgb(220, 220, 170)",
     printf: "rgb(220, 220, 170)",

@@ -39,31 +39,30 @@ export function enhanceCLanguage(
 
 const CONTROL = ["if", "else", "for", "while", "do", "switch", "case", "default", "break", "continue", "return", "goto"];
 
-/** VS Code "Dark+" renkleri (token öneki eşleşir: "keyword" → "keyword.int.c"). */
-export const SAKURA_RULES: { token: string; foreground: string; fontStyle?: string }[] = [
-  { token: "function", foreground: "8A4B00" },
-  { token: "keyword", foreground: "B4136B" },
-  ...CONTROL.map((k) => ({ token: `keyword.${k}`, foreground: "7B2FA8" })),
-  { token: "keyword.directive", foreground: "7B2FA8" },
-  { token: "type", foreground: "00695C" },
-  { token: "constant", foreground: "0B6BA8" },
-  { token: "number", foreground: "2E7D32" },
-  { token: "string", foreground: "A3301C" },
-  { token: "comment", foreground: "765868", fontStyle: "italic" },
-  { token: "identifier", foreground: "3D0F27" },
-  { token: "delimiter", foreground: "5C3A4C" },
-];
+export type SyntaxColors = Record<
+  "function" | "keyword" | "control" | "type" | "constant" | "number" | "string" | "comment" | "identifier" | "delimiter",
+  string
+>;
 
-export const VSCODE_DARK_RULES: { token: string; foreground: string; fontStyle?: string }[] = [
-  { token: "function", foreground: "DCDCAA" },
-  { token: "keyword", foreground: "569CD6" },
-  ...CONTROL.map((k) => ({ token: `keyword.${k}`, foreground: "C586C0" })),
-  { token: "keyword.directive", foreground: "C586C0" },
-  { token: "type", foreground: "4EC9B0" },
-  { token: "constant", foreground: "4FC1FF" },
-  { token: "number", foreground: "B5CEA8" },
-  { token: "string", foreground: "CE9178" },
-  { token: "comment", foreground: "6A9955" },
-  { token: "identifier", foreground: "9CDCFE" },
-  { token: "delimiter", foreground: "D4D4D4" },
-];
+/** Monaco kuralları bir temanın sözdizimi renklerinden (token öneki eşleşir: "keyword" → "keyword.int.c"). */
+export function syntaxRules(c: SyntaxColors, italicComments = true): { token: string; foreground: string; fontStyle?: string }[] {
+  return [
+    { token: "function", foreground: c.function },
+    { token: "keyword", foreground: c.keyword },
+    ...CONTROL.map((k) => ({ token: `keyword.${k}`, foreground: c.control })),
+    { token: "keyword.directive", foreground: c.control },
+    { token: "type", foreground: c.type },
+    { token: "constant", foreground: c.constant },
+    { token: "number", foreground: c.number },
+    { token: "string", foreground: c.string },
+    { token: "comment", foreground: c.comment, ...(italicComments ? { fontStyle: "italic" } : {}) },
+    { token: "identifier", foreground: c.identifier },
+    { token: "delimiter", foreground: c.delimiter },
+  ];
+}
+
+/** VS Code "Dark+" renkleri (Standart koyu tema; testler buna göre). */
+export const VSCODE_DARK_RULES = syntaxRules({
+  function: "DCDCAA", keyword: "569CD6", control: "C586C0", type: "4EC9B0", constant: "4FC1FF", number: "B5CEA8",
+  string: "CE9178", comment: "6A9955", identifier: "9CDCFE", delimiter: "D4D4D4",
+}, false);

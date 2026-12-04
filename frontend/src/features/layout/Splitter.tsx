@@ -63,6 +63,7 @@ export function Splitter({
   return (
     <div
       role="separator"
+      data-tour="splitter"
       aria-label="Kod ve çıktı bölücüsü"
       aria-orientation="horizontal"
       aria-valuemin={MIN}

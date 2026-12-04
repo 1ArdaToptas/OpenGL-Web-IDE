@@ -69,7 +69,7 @@ export function StreamView({ send, event, PeerConnection = RTCPeerConnection }: 
   }
 
   return (
-    <div className="relative flex h-full items-center justify-center bg-black">
+    <div className="relative flex h-full items-center justify-center bg-stage">
       <video
         ref={video}
         muted

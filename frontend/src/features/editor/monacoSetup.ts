@@ -3,7 +3,8 @@ import { loader } from "@monaco-editor/react";
 import * as monaco from "monaco-editor";
 import EditorWorker from "monaco-editor/editor/editor.worker?worker";
 import { conf, language } from "monaco-editor/languages/definitions/cpp/cpp";
-import { GLSL_RULES, SAKURA_RULES, VSCODE_DARK_RULES, enhanceCLanguage } from "./syntax";
+import { PALETTES } from "../theme/palettes";
+import { GLSL_RULES, enhanceCLanguage, syntaxRules } from "./syntax";
 
 self.MonacoEnvironment = { getWorker: () => new EditorWorker() };
 
@@ -19,28 +20,36 @@ for (const [id, postfix, extra] of LANGUAGES) {
   monaco.languages.setMonarchTokensProvider(id, enhanceCLanguage(language, postfix, extra));
 }
 
-monaco.editor.defineTheme("oglide-dark", {
-  base: "vs-dark",
-  inherit: true,
-  rules: VSCODE_DARK_RULES,
-  colors: { "editor.background": "#0f172a", "editor.lineHighlightBackground": "#1b2336" },
-});
-
-monaco.editor.defineTheme("oglide-sakura", {
-  base: "vs",
-  inherit: true,
-  rules: SAKURA_RULES,
-  colors: {
-    "editor.background": "#fff7fa",
-    "editor.foreground": "#3d0f27",
-    "editor.lineHighlightBackground": "#fce4ee",
-    "editorLineNumber.foreground": "#9a6680",
-    "editorLineNumber.activeForeground": "#3d0f27",
-    "editor.selectionBackground": "#f6c1d8",
-    "editorCursor.foreground": "#c2185b",
-    "editorGutter.background": "#fff7fa",
-  },
-});
+// Bütün temalar palettes.ts'ten: editör zemini, satır, seçim, imleç, sözdizimi ve açılır pencereler (öneri, ipucu).
+for (const [id, p] of Object.entries(PALETTES)) {
+  const u = p.ui;
+  monaco.editor.defineTheme(id === "standart" ? "oglide-dark" : `oglide-${id}`, {
+    base: p.dark ? "vs-dark" : "vs",
+    inherit: true,
+    rules: syntaxRules(p.syntax, id !== "standart"),
+    colors: {
+      "editor.background": p.editor.bg,
+      "editor.foreground": p.editor.fg,
+      "editor.lineHighlightBackground": p.editor.lineHighlight,
+      "editorLineNumber.foreground": p.editor.lineNumber,
+      "editorLineNumber.activeForeground": p.editor.fg,
+      "editor.selectionBackground": p.editor.selection,
+      "editorCursor.foreground": p.editor.cursor,
+      "editorGutter.background": p.editor.bg,
+      "editorWidget.background": u.surface,
+      "editorWidget.border": u.borderStrong,
+      "editorHoverWidget.background": u.surface,
+      "editorHoverWidget.border": u.borderStrong,
+      "editorHoverWidget.foreground": u.fg,
+      "editorSuggestWidget.background": u.surface,
+      "editorSuggestWidget.border": u.borderStrong,
+      "editorSuggestWidget.selectedBackground": u.surface2,
+      "scrollbarSlider.background": `${u.scrollbar}88`,
+      "scrollbarSlider.hoverBackground": `${u.scrollbar}cc`,
+      "focusBorder": u.ring,
+    },
+  });
+}
 
 loader.config({ monaco });
 

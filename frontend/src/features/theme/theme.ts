@@ -1,11 +1,15 @@
-// Arayüz temaları. Renkler index.css'teki değişkenlerde (data-theme ile değişir); editör ve terminal
-// kendi temalarını buradan alır. Sakura renkleri WCAG AA (metin ≥ 4.5:1) ile denetlendi (2026-12-02).
-export type ThemeId = "standart" | "sakura";
+// Arayüz temaları. Renklerin tek kaynağı palettes.ts; burası seçimi saklar ve uygular:
+// CSS değişkenleri (Tailwind araçları bunları kullanır), Monaco tema adı ve terminal renkleri.
+import { PALETTES, type ThemeId, cssVariables } from "./palettes";
 
-export const THEMES: { id: ThemeId; label: string }[] = [
-  { id: "standart", label: "Standart (koyu)" },
-  { id: "sakura", label: "Sakura (toz pembe)" },
-];
+export type { ThemeId };
+
+export const THEMES: { id: ThemeId; label: string; dark: boolean; preview: [string, string, string] }[] = (
+  Object.keys(PALETTES) as ThemeId[]
+).map((id) => {
+  const p = PALETTES[id];
+  return { id, label: p.label, dark: p.dark, preview: [p.ui.bg, p.ui.surface, p.ui.accent] };
+});
 
 const KEY = "oglide.theme";
 type Storage = Pick<globalThis.Storage, "getItem" | "setItem">;
@@ -27,6 +31,7 @@ export function loadTheme(storage: Storage | undefined = defaultStorage()): Them
   }
 }
 
+/** Misafir (hesap yok) tercihi bu tarayıcıda saklanır. */
 export function saveTheme(id: ThemeId, storage: Storage | undefined = defaultStorage()): void {
   try {
     storage?.setItem(KEY, id);
@@ -35,25 +40,23 @@ export function saveTheme(id: ThemeId, storage: Storage | undefined = defaultSto
   }
 }
 
-/** Sayfanın renk değişkenlerini seçilen temaya geçirir. */
+/**
+ * Seçilen temanın bütün değişkenlerini sayfaya yazar. color-scheme: tarayıcının kendi denetimleri (seçim listesi,
+ * kaydırma çubuğu) temaya uysun; işletim sisteminin açık/koyu ayarı temayı değiştirmez.
+ */
 export function applyTheme(id: ThemeId): void {
-  document.documentElement.dataset.theme = id;
+  const root = document.documentElement;
+  const p = PALETTES[id] ?? PALETTES.standart;
+  root.dataset.theme = id;
+  for (const [k, v] of Object.entries(cssVariables(p.ui))) root.style.setProperty(k, v);
+  root.style.colorScheme = p.dark ? "dark" : "light";
 }
 
-/** Terminal (xterm) renkleri — index.css'teki --color-bg / --color-fg ile aynı. CSS'ten okunmaz: React çocuk
- *  bileşenin etkisini ebeveynden (data-theme'i değiştiren) önce çalıştırır, terminal bir önceki temada kalırdı. */
+/** Terminal (xterm) renkleri. CSS'ten okunmaz: React çocuk etkisi ebeveynden önce çalışır, bir önceki temada kalırdı. */
 export function terminalColors(id: ThemeId): Record<string, string> {
-  if (id !== "sakura") return { background: "#0f172a", foreground: "#f8fafc" };
-  // Açık zeminde xterm'in varsayılan ANSI renkleri soluk kalır: temanın ölçülmüş (≥ 4.5:1) renkleri
-  return {
-    background: "#fff4f8", foreground: "#3d0f27", cursor: "#c2185b", selectionBackground: "#f6c1d8",
-    black: "#3d0f27", red: "#a8102a", green: "#0f6a2c", yellow: "#8c4a00", blue: "#08588c", magenta: "#b4136b",
-    cyan: "#00695c", white: "#7a3558",
-    brightBlack: "#7a3558", brightRed: "#a8102a", brightGreen: "#0f6a2c", brightYellow: "#8c4a00", brightBlue: "#08588c",
-    brightMagenta: "#b4136b", brightCyan: "#00695c", brightWhite: "#3d0f27",
-  };
+  return (PALETTES[id] ?? PALETTES.standart).terminal;
 }
 
 export function monacoTheme(id: ThemeId): string {
-  return id === "sakura" ? "oglide-sakura" : "oglide-dark";
+  return id === "standart" ? "oglide-dark" : `oglide-${id}`;
 }

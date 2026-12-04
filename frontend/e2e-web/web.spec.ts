@@ -9,6 +9,18 @@ const uniqueName = (p: string) => `${p}-${Date.now().toString(36)}-${n++}`;
 const terminal = (page: Page) => page.locator(".xterm-rows");
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
+// Tanıtım turu kendi testlerinde (learn.spec.ts); burada ilk girişte açılıp araya girmesin
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("oglide.tour", "done"));
+});
+
+/** Araç çubuğundaki tema seçiciden tema seçer. */
+async function pickTheme(page: Page, label: string) {
+  await page.getByRole("button", { name: /^Tema: / }).click();
+  await page.getByRole("listbox", { name: "Temalar" }).getByRole("option", { name: label }).click();
+  await expect(page.getByRole("button", { name: `Tema: ${label}` })).toBeVisible();
+}
+
 async function openWeb(page: Page) {
   await page.goto("/");
   await expect(page.getByText(/Tarayıcı modu/)).toBeVisible();
@@ -429,15 +441,15 @@ test("tema: Sakura (toz pembe) seçilir, editör ve sayfa renkleri değişir, ye
   const editorBg = () => page.evaluate(() => getComputedStyle(document.querySelector(".monaco-editor .monaco-editor-background")!).backgroundColor);
   expect(await bodyBg()).toBe("rgb(15, 23, 42)"); // standart (koyu)
 
-  await page.getByRole("combobox", { name: "Tema" }).selectOption({ label: "Sakura (toz pembe)" });
+  await pickTheme(page, "Sakura (toz pembe)");
   await expect.poll(bodyBg).toBe("rgb(255, 244, 248)");
   await expect.poll(editorBg).toBe("rgb(255, 247, 250)");
 
   await page.reload();
-  await expect(page.getByRole("combobox", { name: "Tema" })).toHaveValue("sakura");
+  await expect(page.getByRole("button", { name: "Tema: Sakura (toz pembe)" })).toBeVisible();
   await expect.poll(bodyBg).toBe("rgb(255, 244, 248)");
 
-  await page.getByRole("combobox", { name: "Tema" }).selectOption({ label: "Standart (koyu)" });
+  await pickTheme(page, "Standart (koyu)");
   await expect.poll(bodyBg).toBe("rgb(15, 23, 42)");
 });
 
@@ -448,9 +460,9 @@ test("tema değişince terminal renkleri de hemen değişir", { tag: "@tum-taray
   await page.getByRole("tab", { name: "Terminal" }).click();
   const termBg = () => page.evaluate(() => getComputedStyle(document.querySelector(".xterm-scrollable-element")!).backgroundColor);
   await expect.poll(termBg).toBe("rgb(15, 23, 42)");
-  await page.getByRole("combobox", { name: "Tema" }).selectOption({ label: "Sakura (toz pembe)" });
+  await pickTheme(page, "Sakura (toz pembe)");
   await expect.poll(termBg).toBe("rgb(255, 244, 248)");
-  await page.getByRole("combobox", { name: "Tema" }).selectOption({ label: "Standart (koyu)" });
+  await pickTheme(page, "Standart (koyu)");
   await expect.poll(termBg).toBe("rgb(15, 23, 42)");
 });
 
@@ -505,8 +517,12 @@ test("program pencere boyutu (glutInitWindowSize / varsayılan 300x300) sayfada 
     "glutCreateWindow(\"b\"); glutDisplayFunc(d); glutMainLoop(); return 0; }",
     "",
   ].join("\n"));
-  const box = (await page.getByLabel(/Program penceresi/).boundingBox())!;
-  expect(box.width / box.height).toBeCloseTo((400 + 2) / (200 + 2), 1); // 1 px kenarlık
+  // Boyut program pencereyi açınca uygulanır; yük altında bir kare sürebilir → bekleyerek ölç
+  const ratio = async () => {
+    const box = (await page.getByLabel(/Program penceresi/).boundingBox())!;
+    return box.width / box.height;
+  };
+  await expect.poll(async () => Math.abs((await ratio()) - (400 + 2) / (200 + 2)), { timeout: 10_000 }).toBeLessThan(0.05); // 1 px kenarlık
 });
 
 test("ışık ve malzeme örneği: masaüstü GPU referansıyla aynı renkler", async ({ page }) => {

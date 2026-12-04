@@ -60,5 +60,8 @@ Kullanıcı hedefi (2026-11-17): siteye giren herkes hiçbir şey kurmadan kulla
 ## ADR-020 ✅ Yayın: GitHub Pages + GitHub Actions
 Kullanıcı seçimi (2026-11-17). Derleyici WASM'ı 72.7 MB: Cloudflare Pages (25 MiB/dosya) elendi; Netlify sürükle-bırak hesap + aylık bant sınırı ister. **Uygulama:** `.github/workflows/pages.yml` her `main` push'unda `npm ci` → `npm test` → `vite build --base=/<repo>/` → Pages'e dağıtır; büyük dosya repoya girmez. Kısıt: Pages özel HTTP başlığı (CSP vb.) koyamaz — bkz. SECURITY-REVIEW. Repo herkese açık; üçüncü taraf skill'ler `.gitignore` ile dışarıda.
 
+## ADR-021 ✅ Öğrenme katmanı: tanıtım turu, 8 ders, 7 tema
+Kullanıcı isteği (2026-12-04). **Karar:** hesap ve sunucu yok — tur durumu, ders ilerlemesi ve tema yalnız tarayıcının `localStorage`'ında (`oglide.tour`, `oglide.learn`, `oglide.theme`). Ders = `templates/legacy-freeglut/examples/ders*` örneği (6. ders mevcut `isik-malzeme`); "Başlat" dersin adıyla proje açar, yoksa örnekten oluşturur, öğrencinin değişikliğini ezmez; "Yeniden başlat" onayla siler ve örnekten yeniden kurar. Ders, programı başladığında (`job.started`, run) tamamlanır; açmak tamamlatmaz. Temalar tek kaynak `palettes.ts` (arayüz CSS değişkenleri + Monaco + xterm); kullanıcı kararı: mevcut Standart (koyu) ve Sakura kalır (toplam 7), "Valve" adı kullanılır, logo yok. Tema sistem tercihine bağlı değil (açık seçim).
+
 ## ADR-014 ✅ npm + git
 npm (11.6.2, kurulu). Proje kökünde git deposu; commit yalnızca kullanıcı isteyince.

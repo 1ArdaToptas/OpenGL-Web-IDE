@@ -3,6 +3,12 @@ import { type Reveal, EditorPane } from "./features/editor/EditorPane";
 import { toMarkers } from "./features/editor/editorLogic";
 import { FileTree } from "./features/files/FileTree";
 import { Splitter, loadRatio, saveRatio } from "./features/layout/Splitter";
+import { LearnPanel } from "./features/learn/LearnPanel";
+import type { Lesson } from "./features/learn/lessons";
+import { LESSONS } from "./features/learn/lessons";
+import { loadProgress, markComplete, saveProgress, setLast, toggleComplete } from "./features/learn/progress";
+import { Tour } from "./features/tour/Tour";
+import { TOUR_STEPS, markTourDone, shouldAutoStart } from "./features/tour/tourSteps";
 import { ProblemsList } from "./features/problems/ProblemsList";
 import { StreamView } from "./features/stream/StreamView";
 import { NewProjectDialog } from "./features/projects/NewProjectDialog";
@@ -10,6 +16,7 @@ import { type TerminalHandle, TerminalPane } from "./features/terminal/TerminalP
 import { exitSummary, toTerminalText } from "./features/terminal/terminalText";
 import { DownloadStatus, type ProgressStore } from "./features/toolbar/DownloadStatus";
 import { Toolbar } from "./features/toolbar/Toolbar";
+import { PALETTES } from "./features/theme/palettes";
 import { type ThemeId, applyTheme, loadTheme, monacoTheme, saveTheme } from "./features/theme/theme";
 import { type Api, ApiError, createApi } from "./lib/api";
 import type { Diagnostic, ExampleInfo, Health, IdeEvent, Profile, ProjectInfo, StreamEvent } from "./lib/types";
@@ -102,7 +109,15 @@ export function App({ token, deps: injected, mode = "local", canvasHost, downloa
     applyTheme(theme);
     saveTheme(theme);
   }, [theme]);
-  const [split, setSplit] = useState(loadRatio); // kod alanının yüzdesi (çıktı = 100 - split)
+  const ruler = useMemo(() => ({ error: PALETTES[theme].ui.danger, warning: PALETTES[theme].ui.warning }), [theme]);
+  const [split, setSplit] = useState(loadRatio);
+  // Tanıtım turu (ilk girişte) ve öğrenme yolu
+  const [showTour, setShowTour] = useState(shouldAutoStart);
+  const [sideTab, setSideTab] = useState<"files" | "learn">("files");
+  const [lessonSel, setLessonSel] = useState<string | null>(null);
+  const [progress, setProgress] = useState(loadProgress);
+  const [pendingLessonRun, setPendingLessonRun] = useState<string | null>(null);
+  useEffect(() => saveProgress(progress), [progress]); // kod alanının yüzdesi (çıktı = 100 - split)
   const mainRef = useRef<HTMLElement>(null);
   useEffect(() => saveRatio(split), [split]);
   const [reveal, setReveal] = useState<Reveal | null>(null);
@@ -140,6 +155,11 @@ export function App({ token, deps: injected, mode = "local", canvasHost, downloa
     if (e.type === "job.started") {
       if (e.kind === "build") setBottom("terminal");
       if (e.kind === "run" && webRef.current) setBottom("video"); // tarayıcı modunda çıktı sayfadaki canvas
+      // Ders: program derlenip başladıysa ders tamamlandı (yalnız açmak saymaz)
+      const lessonProject = stateRef.current.project?.name;
+      if (e.kind === "run" && lessonProject && LESSONS.some((l) => l.example === lessonProject)) {
+        setProgress((pr) => markComplete(pr, lessonProject));
+      }
       lastDiagnostics.current = [];
       t?.write(`\x1b[36m▶ ${e.kind === "build" ? "Derleme başladı" : "Program başlatıldı"}\x1b[0m\r\n`);
     } else if (e.type === "stream.answer" || e.type === "stream.error") {
@@ -180,7 +200,9 @@ export function App({ token, deps: injected, mode = "local", canvasHost, downloa
   const openFile = useCallback(
     async (path: string, project = stateRef.current.project?.name) => {
       if (!api || !project) return;
-      if (stateRef.current.tabs.some((t) => t.path === path)) return dispatch({ type: "tabSelected", path });
+      // Proje yeni açıldıysa stateRef henüz eski projenin sekmelerini taşıyabilir: yalnız aynı projede kısayol
+      const same = stateRef.current.project?.name === project;
+      if (same && stateRef.current.tabs.some((t) => t.path === path)) return dispatch({ type: "tabSelected", path });
       try {
         const f = await api.readFile(project, path);
         dispatch({ type: "fileOpened", path, content: f.content });
@@ -237,6 +259,13 @@ export function App({ token, deps: injected, mode = "local", canvasHost, downloa
         throw e;
       }
     });
+  // "Çalıştır" başka bir dersteyken basıldıysa: ders projesi açılınca çalıştır
+  useEffect(() => {
+    if (pendingLessonRun && projectName === pendingLessonRun && state.connection === "connected" && !state.job) {
+      setPendingLessonRun(null);
+      run();
+    }
+  });
   const stop = () => guarded(() => api!.stop(stateRef.current.job!.id));
 
   async function createProject(name: string, profile: Profile, example?: string) {
@@ -267,6 +296,38 @@ export function App({ token, deps: injected, mode = "local", canvasHost, downloa
       await reloadTree();
     });
   };
+
+  /** Dersin projesini aç; yoksa dersin örneğinden oluştur (öğrencinin değişiklikleri korunur). */
+  const startLesson = (lesson: Lesson) =>
+    guarded(async () => {
+      const name = lesson.example;
+      const list = await api!.listProjects();
+      if (!list.some((pr) => pr.name === name)) {
+        await api!.createProject(name, "legacy", lesson.example);
+        setProjects(await api!.listProjects());
+      }
+      setLessonSel(name);
+      setProgress((pr) => setLast(pr, name));
+      if (stateRef.current.project?.name !== name) await selectProject(name);
+    });
+
+  const runLesson = (lesson: Lesson) => {
+    if (projectName === lesson.example) return run();
+    setPendingLessonRun(lesson.example);
+    return startLesson(lesson);
+  };
+
+  const resetLesson = (lesson: Lesson) =>
+    guarded(async () => {
+      if (!window.confirm(`"${lesson.title}" dersindeki değişikliklerin silinip örnek ilk hâline dönsün mü?`)) return;
+      const name = lesson.example;
+      if ((await api!.listProjects()).some((pr) => pr.name === name)) await api!.deleteProject(name);
+      if (stateRef.current.project?.name === name) dispatch({ type: "projectClosed" });
+      await api!.createProject(name, "legacy", lesson.example);
+      setProjects(await api!.listProjects());
+      setLessonSel(name);
+      await selectProject(name);
+    });
 
   const deleteProject = () => {
     if (!window.confirm(`"${projectName}" projesi ve tüm dosyaları kalıcı olarak silinsin mi?`)) return;
@@ -305,6 +366,7 @@ export function App({ token, deps: injected, mode = "local", canvasHost, downloa
         onStop={stop}
         theme={theme}
         onTheme={setTheme}
+        onHelp={() => setShowTour(true)}
       />
 
       {web && supportNote && (
@@ -327,10 +389,29 @@ export function App({ token, deps: injected, mode = "local", canvasHost, downloa
       )}
 
       <div className="flex min-h-0 flex-1">
-        <aside className="flex w-60 shrink-0 flex-col border-r border-border bg-surface" aria-label="Dosyalar">
-          <div className="flex h-9 shrink-0 items-center justify-between border-b border-border px-3 text-fg-muted">
-            <span className="text-[12px] font-semibold tracking-wide uppercase">Dosyalar</span>
-            {state.project && (
+        <aside className="flex w-60 shrink-0 flex-col border-r border-border bg-surface" aria-label="Kenar çubuğu">
+          <div className="flex h-9 shrink-0 items-center border-b border-border px-1 text-fg-muted">
+            <div role="tablist" aria-label="Kenar çubuğu" className="flex h-full flex-1">
+              {(
+                [
+                  ["files", "Dosyalar"],
+                  ["learn", "Öğren"],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={sideTab === id}
+                  data-tour={id === "learn" ? "learn-tab" : undefined}
+                  onClick={() => setSideTab(id)}
+                  className={`cursor-pointer px-2 text-[12px] font-semibold tracking-wide uppercase ${sideTab === id ? "border-b-2 border-accent text-fg" : "hover:text-fg"}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            {sideTab === "files" && state.project && (
               <button
                 type="button"
                 aria-label="Yeni dosya"
@@ -342,6 +423,20 @@ export function App({ token, deps: injected, mode = "local", canvasHost, downloa
               </button>
             )}
           </div>
+          {sideTab === "learn" ? (
+            <LearnPanel
+              progress={progress}
+              selected={lessonSel}
+              activeProject={projectName ?? null}
+              canRun={!state.job}
+              onSelect={setLessonSel}
+              onStart={startLesson}
+              onRun={runLesson}
+              onReset={resetLesson}
+              onToggle={(id) => setProgress((pr) => toggleComplete(pr, id))}
+            />
+          ) : (
+            <>
           {newFile !== null && (
             <form
               className="border-b border-border p-2"
@@ -373,6 +468,8 @@ export function App({ token, deps: injected, mode = "local", canvasHost, downloa
               onDelete={deleteFile}
             />
           </div>
+            </>
+          )}
         </aside>
 
         <main ref={mainRef} className="flex min-w-0 flex-1 flex-col">
@@ -417,6 +514,7 @@ export function App({ token, deps: injected, mode = "local", canvasHost, downloa
                 markers={toMarkers(state.diagnostics, activeTab.path, { web })}
                 web={web}
                 theme={monacoTheme(theme)}
+                ruler={ruler}
                 projectFiles={state.tree.filter((e) => e.type === "file").map((e) => e.path)}
                 reveal={reveal}
                 onChange={(content) => dispatch({ type: "contentChanged", path: activeTab.path, content })}
@@ -442,7 +540,7 @@ export function App({ token, deps: injected, mode = "local", canvasHost, downloa
             style={{ flexGrow: 100 - split }}
             data-testid="output-area"
           >
-            <div role="tablist" aria-label="Alt panel" className="flex h-8 shrink-0 gap-1 bg-surface px-2">
+            <div role="tablist" aria-label="Alt panel" data-tour="output" className="flex h-8 shrink-0 gap-1 bg-surface px-2">
               {(
                 [
                   ["terminal", "Terminal"],
@@ -472,7 +570,7 @@ export function App({ token, deps: injected, mode = "local", canvasHost, downloa
               // Canvas alanı hep bağlı kalır (gizlenir): çalışan programın canvas'ı sekme değişince kaybolmaz.
               <div
                 ref={mountCanvasHost}
-                className="flex min-h-0 flex-1 items-center justify-center bg-black p-2"
+                className="flex min-h-0 flex-1 items-center justify-center bg-stage p-2"
                 hidden={bottom !== "video"}
               />
             )}
@@ -501,6 +599,15 @@ export function App({ token, deps: injected, mode = "local", canvasHost, downloa
         {state.lastExit && <span className="ml-auto">{exitSummary(state.lastExit)}</span>}
       </footer>
 
+      {showTour && (
+        <Tour
+          steps={TOUR_STEPS(web)}
+          onClose={() => {
+            markTourDone();
+            setShowTour(false);
+          }}
+        />
+      )}
       {showNew && <NewProjectDialog examples={examples} onCreate={createProject} onClose={() => setShowNew(false)} />}
     </div>
   );

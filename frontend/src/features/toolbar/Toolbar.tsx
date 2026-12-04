@@ -1,7 +1,8 @@
 import type { ProjectInfo } from "../../lib/types";
 import type { IdeState } from "../../state/ide";
 import { Icon } from "../../ui/Icon";
-import { THEMES, type ThemeId } from "../theme/theme";
+import { ThemePicker } from "../theme/ThemePicker";
+import type { ThemeId } from "../theme/theme";
 
 export interface ToolbarProps {
   projects: ProjectInfo[];
@@ -18,6 +19,8 @@ export interface ToolbarProps {
   onStop: () => void;
   theme?: ThemeId;
   onTheme?: (id: ThemeId) => void;
+  /** ? düğmesi: tanıtım turunu yeniden başlat */
+  onHelp?: () => void;
 }
 
 const PROFILE_LABEL = { legacy: "Legacy · FreeGLUT", modern: "Modern · GLFW 3.3" } as const;
@@ -50,7 +53,7 @@ export function Toolbar(p: ToolbarProps) {
           </option>
         ))}
       </select>
-      <button type="button" className={`${btn} bg-surface-2 hover:bg-border`} onClick={p.onNewProject}>
+      <button type="button" className={`${btn} bg-surface-2 hover:bg-border`} data-tour="new-project" onClick={p.onNewProject}>
         <Icon name="plus" />
         Yeni proje
       </button>
@@ -73,20 +76,18 @@ export function Toolbar(p: ToolbarProps) {
       )}
 
       <div className="ml-auto flex shrink-0 items-center gap-2">
-        {p.onTheme && (
-          <select
-            aria-label="Tema"
-            title="Tema"
-            className={`${select} shrink-0`}
-            value={p.theme ?? "standart"}
-            onChange={(e) => p.onTheme?.(e.target.value as ThemeId)}
+        {p.onTheme && <ThemePicker value={p.theme ?? "standart"} onChange={p.onTheme} />}
+        {p.onHelp && (
+          <button
+            type="button"
+            aria-label="Yardım: tanıtım turu"
+            title="Yardım: tanıtım turu"
+            data-tour="help"
+            onClick={p.onHelp}
+            className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded border border-border bg-bg font-semibold text-fg hover:border-border-strong"
           >
-            {THEMES.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.label}
-              </option>
-            ))}
-          </select>
+            ?
+          </button>
         )}
         <select
           aria-label="Yapılandırma"
@@ -103,7 +104,8 @@ export function Toolbar(p: ToolbarProps) {
         </button>
         <button
           type="button"
-          className={`${btn} bg-accent text-on-accent hover:brightness-110`}
+          className={`${btn} glow bg-accent text-on-accent hover:brightness-110`}
+          data-tour="run"
           disabled={!p.flags.canRun}
           onClick={p.onRun}
         >

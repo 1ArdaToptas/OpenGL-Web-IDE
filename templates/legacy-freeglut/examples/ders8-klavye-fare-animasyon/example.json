@@ -1,0 +1,1 @@
+{ "title": "Ders 8: Klavye, fare ve animasyon", "description": "glutTimerFunc ile animasyon, glutKeyboardFunc/glutSpecialFunc ile tuşlar, glutMouseFunc ile tıklama.", "kind": "animasyon" }

@@ -110,7 +110,9 @@ Modern profilin `while` döngüsü tarayıcının JSPI özelliğini kullanır (g
 - **Hatalı satır belirgin:** Sorunlar'da "Satır N" etiketi; editörde satır vurgusu, kırmızı satır numarası ve satır sonunda "N. satırda hata" notu.
 - **Kütüphane var mı:** her `#include` satırının sonunda kütüphanenin IDE'de olup olmadığı (✓ var, ✗ yok + ne yapılacağı) yazar.
 - **GLAUX:** eski ders kitabı örneklerindeki `GL/glaux.h` iki modda da çalışır (GLUT üzerinden; ayrıntı `templates/legacy-freeglut/include/GL/glaux.h`).
-- **Temalar:** araç çubuğundaki "Tema" listesinden Standart (koyu) veya Sakura (toz pembe); seçim tarayıcıda hatırlanır.
+- **Temalar (7):** araç çubuğundaki renk kutucuklu düğmeden Standart (koyu), Sakura, Standart açık, Orman, Gökyüzü, Matrix, Valve. Paneller, editör, terminal ve kaydırma çubukları birlikte değişir; yazılan kod kaybolmaz; seçim bu tarayıcıda hatırlanır. Renkler tek dosyada (`frontend/src/features/theme/palettes.ts`) ve okunabilirlik (WCAG AA) testle ölçülür.
+- **Tanıtım turu:** ilk girişte 5 adımlık kısa tur (yeni proje, örnekler/dersler, çalıştır, çıktı ve hatalar, arayüz). İleri/Geri/Geç; araç çubuğundaki **?** ile yeniden açılır.
+- **Öğren sekmesi (8 ders):** sol kenar çubuğunda nokta/çizgiden klavye-fare-animasyona sıralı dersler. Her derste ne öğrenileceği, kullanılan fonksiyonlar, beklenen görüntü ve dikkat notu; kodu editöre yükle, çalıştır, ilk hâline döndür. İlerleme ("8 dersten 3'ü, %37,5") ve kalınan ders bu tarayıcıda saklanır (hesap yok); ders, programı çalışınca tamamlanmış sayılır, yalnız açmak saymaz.
 
 ## Geliştirme
 

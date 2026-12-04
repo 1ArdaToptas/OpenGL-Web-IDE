@@ -65,7 +65,11 @@ export interface Decoration {
 }
 
 /** Hatalı/uyarılı satırlar: tüm satır vurgusu, kenar işareti, kırmızı satır numarası ve satır sonunda "N. satırda hata". */
-export function lineDecorations(markers: Marker[], lineEnd: (line: number) => number = () => 1): Decoration[] {
+export function lineDecorations(
+  markers: Marker[],
+  lineEnd: (line: number) => number = () => 1,
+  ruler: { error: string; warning: string } = { error: "#f14c4c", warning: "#cca700" }, // temadan gelir
+): Decoration[] {
   const byLine = new Map<number, { errors: number; warnings: number }>();
   for (const m of markers) {
     if (m.severity < MarkerSeverity.Warning) continue;
@@ -87,7 +91,7 @@ export function lineDecorations(markers: Marker[], lineEnd: (line: number) => nu
         className: `oglide-line-${kind}`,
         glyphMarginClassName: `oglide-glyph-${kind}`,
         lineNumberClassName: `oglide-linenum-${kind}`,
-        overviewRuler: { color: c.errors ? "#f14c4c" : "#cca700", position: 7 },
+        overviewRuler: { color: c.errors ? ruler.error : ruler.warning, position: 7 },
         after: {
           content: `   ⟵ ${line}. satırda ${n > 1 ? `${n} ${word}` : word} (ayrıntı için üzerine gelin)`,
           inlineClassName: `oglide-after-${kind}`,
