@@ -12,8 +12,8 @@ const memory = () => {
 describe("tur adımları ve saklama", () => {
   it("5 adım, sırası ve hedefleri; çalıştırma metni moda göre doğru", () => {
     const web = TOUR_STEPS(true);
-    expect(web.map((s) => s.title)).toEqual(["Yeni proje", "Örnekler ve dersler", "Çalıştır", "Çıktı ve hatalar", "Arayüz"]);
-    expect(web.map((s) => s.targets[0])).toEqual(["new-project", "learn-tab", "run", "output", "theme"]);
+    expect(web.map((s) => s.title)).toEqual(["Yeni proje", "Projeler ve örnekler", "Çalıştır", "Çıktı ve hatalar", "Arayüz"]);
+    expect(web.map((s) => s.targets[0])).toEqual(["new-project", "projects", "run", "output", "theme"]);
     expect(web[4].targets).toEqual(["theme", "splitter", "help"]);
     expect(web[2].text).toMatch(/tarayıcında/);
     expect(web[2].text).not.toMatch(/sunucu/);
@@ -69,7 +69,7 @@ describe("<Tour>", () => {
   }
 
   it("adım göstergesi, İleri/Geri, son adımda Bitir", async () => {
-    withTargets(["new-project", "learn-tab", "run", "output", "theme"]);
+    withTargets(["new-project", "projects", "run", "output", "theme"]);
     const onClose = vi.fn();
     render(<Tour steps={steps} onClose={onClose} />);
     const dialog = screen.getByRole("dialog", { name: "Tanıtım turu" });
@@ -77,7 +77,7 @@ describe("<Tour>", () => {
     expect(screen.getByRole("button", { name: "Geri" })).toBeDisabled();
     await userEvent.click(screen.getByRole("button", { name: "İleri" }));
     expect(dialog).toHaveTextContent("2/5");
-    expect(dialog).toHaveTextContent("Örnekler ve dersler");
+    expect(dialog).toHaveTextContent("Projeler ve örnekler");
     await userEvent.click(screen.getByRole("button", { name: "Geri" }));
     expect(dialog).toHaveTextContent("1/5");
     for (let i = 0; i < 4; i++) await userEvent.click(screen.getByRole("button", { name: /İleri|Bitir/ }));
@@ -107,10 +107,10 @@ describe("<Tour>", () => {
   });
 
   it("adım değişince önceki hedefin işareti kalkar", async () => {
-    withTargets(["new-project", "learn-tab"]);
+    withTargets(["new-project", "projects"]);
     render(<Tour steps={steps} onClose={() => {}} />);
     await userEvent.click(screen.getByRole("button", { name: "İleri" }));
     expect(document.querySelector('[data-tour="new-project"]')).not.toHaveAttribute("data-tour-active");
-    expect(document.querySelector('[data-tour="learn-tab"]')).toHaveAttribute("data-tour-active", "true");
+    expect(document.querySelector('[data-tour="projects"]')).toHaveAttribute("data-tour-active", "true");
   });
 });

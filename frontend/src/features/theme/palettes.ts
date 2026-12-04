@@ -61,7 +61,7 @@ export const PALETTES = {
     dark: false,
     ui: {
       bg: "#fff4f8", surface: "#fce4ee", surface2: "#f8cfe0", border: "#efb3cb", borderStrong: "#e08ab0",
-      fg: "#3d0f27", fgMuted: "#7a3558", accent: "#0f6a2c", onAccent: "#ffffff", danger: "#a8102a", onDanger: "#ffffff",
+      fg: "#3d0f27", fgMuted: "#7a3558", accent: "#b4136b", onAccent: "#ffffff", danger: "#a8102a", onDanger: "#ffffff",
       warning: "#8c4a00", info: "#08588c", ring: "#c2185b", stage: "#f3d6e3", scrim: "rgb(61 15 39 / 0.45)",
       scrollbar: "#e08ab0", glow: "none",
     },
@@ -79,18 +79,18 @@ export const PALETTES = {
     label: "Standart açık",
     dark: false,
     ui: {
-      bg: "#f6f7f9", surface: "#ffffff", surface2: "#e9edf2", border: "#d8dde5", borderStrong: "#b4bcc8",
+      bg: "#e9ebef", surface: "#f2f3f5", surface2: "#dde1e7", border: "#c9cfd8", borderStrong: "#a7b0bd",
       fg: "#1a1f2b", fgMuted: "#525c6b", accent: "#15803d", onAccent: "#ffffff", danger: "#b91c1c", onDanger: "#ffffff",
-      warning: "#8a4600", info: "#1d4ed8", ring: "#2563eb", stage: "#dfe3e9", scrim: "rgb(15 23 42 / 0.4)",
+      warning: "#8a4600", info: "#1d4ed8", ring: "#2563eb", stage: "#d5dae1", scrim: "rgb(15 23 42 / 0.4)",
       scrollbar: "#b4bcc8", glow: "none",
     },
-    editor: { bg: "#ffffff", fg: "#1f2328", lineHighlight: "#f2f5f9", lineNumber: "#6e7781", selection: "#cfe3ff", cursor: "#1f2328" },
+    editor: { bg: "#f5f6f8", fg: "#1f2328", lineHighlight: "#e9ecf0", lineNumber: "#6e7781", selection: "#cfe3ff", cursor: "#1f2328" },
     syntax: {
-      function: "795E26", keyword: "0000FF", control: "AF00DB", type: "267F99", constant: "0070C1", number: "098658",
+      function: "795E26", keyword: "0000FF", control: "AF00DB", type: "1F6E85", constant: "0070C1", number: "077A4F",
       string: "A31515", comment: "1E7A1E", identifier: "001080", delimiter: "333333",
     },
     terminal: {
-      background: "#ffffff", foreground: "#1f2328", cursor: "#1f2328", selectionBackground: "#cfe3ff", black: "#1f2328",
+      background: "#f5f6f8", foreground: "#1f2328", cursor: "#1f2328", selectionBackground: "#cfe3ff", black: "#1f2328",
       ...ansi({ red: "#b91c1c", green: "#15803d", yellow: "#8a4600", blue: "#1d4ed8", magenta: "#a21caf", cyan: "#0e7490", white: "#525c6b" }),
     },
   },
@@ -98,18 +98,18 @@ export const PALETTES = {
     label: "Orman",
     dark: false,
     ui: {
-      bg: "#f1f7f0", surface: "#e3efe0", surface2: "#d0e4cc", border: "#b7d1b1", borderStrong: "#8ab384",
+      bg: "#dfecdb", surface: "#cce0c6", surface2: "#b8d4b0", border: "#9cc192", borderStrong: "#6f9f64",
       fg: "#132a16", fgMuted: "#3b5a3e", accent: "#1d5c28", onAccent: "#ffffff", danger: "#a1261c", onDanger: "#ffffff",
-      warning: "#7a4800", info: "#1a5876", ring: "#2e7d32", stage: "#d6e6d2", scrim: "rgb(19 42 22 / 0.42)",
-      scrollbar: "#8ab384", glow: "none",
+      warning: "#7a4800", info: "#1a5876", ring: "#2e7d32", stage: "#c4dbbd", scrim: "rgb(19 42 22 / 0.42)",
+      scrollbar: "#6f9f64", glow: "none",
     },
-    editor: { bg: "#f7fbf6", fg: "#132a16", lineHighlight: "#e7f1e4", lineNumber: "#5f7a5c", selection: "#cde5c6", cursor: "#1d5c28" },
+    editor: { bg: "#ebf4e8", fg: "#132a16", lineHighlight: "#dbead6", lineNumber: "#5f7a5c", selection: "#cde5c6", cursor: "#1d5c28" },
     syntax: {
       function: "7A4F00", keyword: "1D6B2C", control: "6A3D8A", type: "0F6B5C", constant: "1A5876", number: "8A4B00",
       string: "9B3A1A", comment: "56705A", identifier: "132A16", delimiter: "3B5A3E",
     },
     terminal: {
-      background: "#f1f7f0", foreground: "#132a16", cursor: "#1d5c28", selectionBackground: "#cde5c6", black: "#132a16",
+      background: "#dfecdb", foreground: "#132a16", cursor: "#1d5c28", selectionBackground: "#cde5c6", black: "#132a16",
       ...ansi({ red: "#a1261c", green: "#1d5c28", yellow: "#7a4800", blue: "#1a5876", magenta: "#6a3d8a", cyan: "#0f6b5c", white: "#3b5a3e" }),
     },
   },
@@ -117,23 +117,23 @@ export const PALETTES = {
     label: "Gökyüzü",
     dark: false,
     ui: {
-      bg: "#f0f7fd", surface: "#e1eef9", surface2: "#cde2f3", border: "#b2d0ea", borderStrong: "#82b0da",
-      fg: "#0e2438", fgMuted: "#38546e", accent: "#0b57a8", onAccent: "#ffffff", danger: "#b0251d", onDanger: "#ffffff",
-      warning: "#854a00", info: "#0b57a8", ring: "#1d6fc4", stage: "#d5e6f5", scrim: "rgb(14 36 56 / 0.42)",
-      scrollbar: "#82b0da", glow: "none",
+      bg: "#dcebf8", surface: "#c8dff3", surface2: "#b3d2ee", border: "#95bfe4", borderStrong: "#5f9ad0",
+      fg: "#0e2438", fgMuted: "#38546e", accent: "#0b57a8", onAccent: "#ffffff", danger: "#9c1f18", onDanger: "#ffffff",
+      warning: "#7a4300", info: "#0b57a8", ring: "#1d6fc4", stage: "#c3dbf1", scrim: "rgb(14 36 56 / 0.42)",
+      scrollbar: "#5f9ad0", glow: "none",
     },
-    editor: { bg: "#f7fbfe", fg: "#0e2438", lineHighlight: "#e6f1fa", lineNumber: "#56708a", selection: "#c7def5", cursor: "#0b57a8" },
+    editor: { bg: "#e9f2fb", fg: "#0e2438", lineHighlight: "#d7e8f7", lineNumber: "#56708a", selection: "#c7def5", cursor: "#0b57a8" },
     syntax: {
       function: "7A5200", keyword: "0B4FA8", control: "7A2FA8", type: "0B6B78", constant: "0B57A8", number: "2A6F2A",
       string: "A3301C", comment: "52687F", identifier: "0E2438", delimiter: "38546E",
     },
     terminal: {
-      background: "#f0f7fd", foreground: "#0e2438", cursor: "#0b57a8", selectionBackground: "#c7def5", black: "#0e2438",
+      background: "#dcebf8", foreground: "#0e2438", cursor: "#0b57a8", selectionBackground: "#c7def5", black: "#0e2438",
       ...ansi({ red: "#b0251d", green: "#1f6b2c", yellow: "#854a00", blue: "#0b57a8", magenta: "#7a2fa8", cyan: "#0b6b78", white: "#38546e" }),
     },
   },
   matrix: {
-    label: "Matrix",
+    label: "Koyu yeşil",
     dark: true,
     ui: {
       bg: "#020a04", surface: "#04140a", surface2: "#0a2414", border: "#0f3a1f", borderStrong: "#1d6b37",
@@ -152,7 +152,7 @@ export const PALETTES = {
     },
   },
   valve: {
-    label: "Valve",
+    label: "Endüstri",
     dark: true,
     ui: {
       bg: "#1a1c1e", surface: "#23262a", surface2: "#2e3237", border: "#3b4046", borderStrong: "#5b636c",

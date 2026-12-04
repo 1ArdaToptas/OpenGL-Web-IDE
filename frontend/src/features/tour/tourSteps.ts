@@ -16,9 +16,9 @@ export function TOUR_STEPS(web: boolean): TourStep[] {
       targets: ["new-project"],
     },
     {
-      title: "Örnekler ve dersler",
-      text: "Öğren sekmesindeki 8 dersle kolaydan zora ilerle; her ders hazır, Türkçe açıklamalı bir örnektir ve kodunu değiştirebilirsin.",
-      targets: ["learn-tab"],
+      title: "Projeler ve örnekler",
+      text: "Projelerin bu listede. Yeni proje penceresindeki Örnek listesinde Ders 1–8 dahil hazır, Türkçe açıklamalı programlar var.",
+      targets: ["projects"],
     },
     {
       title: "Çalıştır",

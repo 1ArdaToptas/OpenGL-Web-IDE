@@ -8,7 +8,7 @@ export const THEMES: { id: ThemeId; label: string; dark: boolean; preview: [stri
   Object.keys(PALETTES) as ThemeId[]
 ).map((id) => {
   const p = PALETTES[id];
-  return { id, label: p.label, dark: p.dark, preview: [p.ui.bg, p.ui.surface, p.ui.accent] };
+  return { id, label: p.label, dark: p.dark, preview: [p.ui.bg, p.ui.borderStrong, p.ui.accent] };
 });
 
 const KEY = "oglide.theme";

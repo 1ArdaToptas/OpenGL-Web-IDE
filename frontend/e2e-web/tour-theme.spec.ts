@@ -1,4 +1,4 @@
-// Tanıtım turu, öğrenme yolu (8 ders) ve 7 temalı tasarım sistemi — tarayıcı modu, backend yok.
+// Tanıtım turu ve 7 temalı tasarım sistemi — tarayıcı modu, backend yok.
 import { type Page, expect, test } from "@playwright/test";
 import { PALETTES, contrast } from "../src/features/theme/palettes";
 
@@ -26,10 +26,6 @@ async function pickTheme(page: Page, label: string) {
   await page.getByRole("listbox", { name: "Temalar" }).getByRole("option", { name: label }).click();
   await expect(page.getByRole("button", { name: `Tema: ${label}` })).toBeVisible();
 }
-async function openLearn(page: Page) {
-  await page.getByRole("tab", { name: "Öğren" }).click();
-  await expect(page.getByRole("list", { name: "Dersler" })).toBeVisible();
-}
 const editorText = (page: Page) => page.locator(".monaco-editor .view-lines").first();
 /** Dosya başına git. Playwright'ın WebKit'i kendini Mac olarak tanıtır; Monaco orada Mac kısayolunu bekler. */
 const toTop = (page: Page) => page.keyboard.press(test.info().project.name === "webkit" ? "Meta+ArrowUp" : "Control+Home");
@@ -44,7 +40,7 @@ test.describe("tanıtım turu", () => {
     await expect(active(page)).toHaveAttribute("data-tour", "new-project");
 
     const expected = [
-      ["2/5", "Örnekler ve dersler", ["learn-tab"]],
+      ["2/5", "Projeler ve örnekler", ["projects"]],
       ["3/5", "Çalıştır", ["run"]],
       ["4/5", "Çıktı ve hatalar", ["output"]],
       ["5/5", "Arayüz", ["theme", "splitter", "help"]],
@@ -101,67 +97,9 @@ test.describe("tanıtım turu", () => {
   test("balon seçili temanın renklerini kullanır", ALL, async ({ page }) => {
     await skipTour(page);
     await openWeb(page);
-    await pickTheme(page, "Matrix");
+    await pickTheme(page, "Koyu yeşil");
     await page.getByRole("button", { name: "Yardım: tanıtım turu" }).click();
     await expect.poll(() => tour(page).evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(rgb(PALETTES.matrix.ui.surface));
-  });
-});
-
-// ---------------------------------------------------------------- Öğrenme yolu
-
-test.describe("öğrenme yolu", () => {
-  test.beforeEach(({ page }) => skipTour(page));
-
-  test("8 ders kartı; açmak tamamlatmaz; işaretleme ve kaldığı yer yenilemede korunur", ALL, async ({ page }) => {
-    await openWeb(page);
-    await openLearn(page);
-    await expect(page.getByRole("list", { name: "Dersler" }).getByRole("listitem")).toHaveCount(8);
-    await expect(page.getByText("8 dersten 0'ı tamamlandı")).toBeVisible();
-
-    await page.getByRole("button", { name: "Başlat: Öteleme ve döndürme" }).click();
-    await expect(page.getByRole("heading", { name: "3. Öteleme ve döndürme" })).toBeVisible();
-    await expect(editorText(page)).toContainText("glTranslatef");
-    await expect(page.getByRole("checkbox", { name: "Tamamlandı olarak işaretle" })).not.toBeChecked();
-    await expect(page.getByText("8 dersten 0'ı tamamlandı")).toBeVisible();
-
-    await page.getByRole("checkbox", { name: "Tamamlandı olarak işaretle" }).check();
-    await expect(page.getByText("8 dersten 1'i tamamlandı")).toBeVisible();
-    await expect(page.getByText("%12,5")).toBeVisible();
-
-    await page.reload();
-    await openLearn(page);
-    await expect(page.getByText("8 dersten 1'i tamamlandı")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Kaldığın yerden devam et: Öteleme ve döndürme" })).toBeVisible();
-    await page.getByRole("button", { name: "Ayrıntı: Öteleme ve döndürme" }).click();
-    await expect(page.getByRole("checkbox", { name: "Tamamlandı olarak işaretle" })).toBeChecked();
-    await page.getByRole("button", { name: "Sonraki ders" }).click();
-    await expect(page.getByRole("heading", { name: "4. Ölçekleme ve matris yığını" })).toBeVisible();
-    for (const h of ["Bu örnekte ne öğreneceksin?", "Kullanılan OpenGL fonksiyonları", "Beklenen görüntü", "Dikkat"]) {
-      await expect(page.getByRole("heading", { name: h })).toBeVisible();
-    }
-  });
-
-  test("ders çalıştırılınca program çizer ve ders tamamlanır; Yeniden başlat kodu ilk hâline döndürür", async ({ page }) => {
-    await openWeb(page);
-    await openLearn(page);
-    await page.getByRole("button", { name: "Ayrıntı: Nokta ve çizgi" }).click();
-    await page.getByRole("button", { name: "Dersi çalıştır" }).click(); // ders henüz yüklenmemişken: açar ve çalıştırır
-    await expect(page.getByLabel(/Program penceresi/)).toBeVisible({ timeout: 120_000 });
-    await expect(page.getByText("8 dersten 1'i tamamlandı")).toBeVisible();
-    await expect(page.getByRole("tab", { name: /Sorunlar \(0\)/ })).toBeVisible();
-    await page.getByRole("button", { name: "Durdur" }).click();
-
-    // Öğrencinin değişikliği kaydedilir; Yeniden başlat örneğe döndürür
-    await editorText(page).click();
-    await toTop(page);
-    await page.keyboard.insertText("/* benim degisikligim */\n");
-    await page.keyboard.press("Control+S");
-    await expect(editorText(page)).toContainText("benim degisikligim");
-    page.once("dialog", (d) => d.accept());
-    await page.getByRole("button", { name: "Yeniden başlat" }).click();
-    await expect(editorText(page)).not.toContainText("benim degisikligim");
-    await expect(editorText(page)).toContainText("DERS 1");
-    await expect(page.getByText("8 dersten 1'i tamamlandı")).toBeVisible(); // tamamlanma korunur
   });
 });
 
@@ -212,7 +150,7 @@ test.describe("temalar", () => {
     await expect(editorText(page)).toContainText("kaydedilmemis-tema-testi");
 
     await page.reload();
-    await expect(page.getByRole("button", { name: "Tema: Valve" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Tema: Endüstri" })).toBeVisible();
     await expect.poll(() => style(page, "body", "background-color")).toBe(rgb(PALETTES.valve.ui.bg));
   });
 

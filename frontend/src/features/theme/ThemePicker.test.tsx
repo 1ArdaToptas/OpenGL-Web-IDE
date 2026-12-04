@@ -12,17 +12,17 @@ describe("<ThemePicker>", () => {
     expect(btn).toHaveAttribute("aria-expanded", "true");
     const options = screen.getAllByRole("option");
     expect(options.map((o) => o.textContent?.replace("✓", "").trim())).toEqual([
-      "Standart (koyu)", "Sakura (toz pembe)", "Standart açık", "Orman", "Gökyüzü", "Matrix", "Valve",
+      "Standart (koyu)", "Sakura (toz pembe)", "Standart açık", "Orman", "Gökyüzü", "Koyu yeşil", "Endüstri",
     ]);
     expect(screen.getByRole("option", { name: "Orman" })).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByRole("option", { name: "Matrix" }).querySelectorAll("[data-swatch]")).toHaveLength(3);
+    expect(screen.getByRole("option", { name: "Koyu yeşil" }).querySelectorAll("[data-swatch]")).toHaveLength(3);
   });
 
   it("tek tıklamayla seçer ve kapanır", async () => {
     const onChange = vi.fn();
     render(<ThemePicker value="standart" onChange={onChange} />);
     await userEvent.click(screen.getByRole("button", { name: /Tema:/ }));
-    await userEvent.click(screen.getByRole("option", { name: "Valve" }));
+    await userEvent.click(screen.getByRole("option", { name: "Endüstri" }));
     expect(onChange).toHaveBeenCalledWith("valve");
     expect(screen.queryByRole("listbox")).toBeNull();
   });

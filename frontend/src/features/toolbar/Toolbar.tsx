@@ -1,3 +1,4 @@
+import logo from "../../assets/logo.png";
 import type { ProjectInfo } from "../../lib/types";
 import type { IdeState } from "../../state/ide";
 import { Icon } from "../../ui/Icon";
@@ -34,11 +35,16 @@ const select = "h-8 rounded border border-border bg-bg px-2 text-fg hover:border
 export function Toolbar(p: ToolbarProps) {
   return (
     <header className="flex h-12 shrink-0 items-center gap-2 overflow-hidden border-b border-border bg-surface px-3">
-      <h1 className="hidden font-mono text-[13px] font-semibold tracking-tight whitespace-nowrap xl:block">
-        OpenGL Web IDE
-      </h1>
+      {/* Logo yazıyla aynı boyda (13 px yazının satır yüksekliği = 20 px); dar ekranda yalnız logo */}
+      <div className="flex shrink-0 items-center gap-2">
+        <img src={logo} alt="OpenGL" className="h-5 w-auto rounded-sm" draggable={false} />
+        <h1 className="hidden font-mono text-[13px] leading-5 font-semibold tracking-tight whitespace-nowrap xl:block">
+          OpenGL Web IDE
+        </h1>
+      </div>
 
       <select
+        data-tour="projects"
         aria-label="Proje"
         className={`${select} w-40 min-w-0`}
         value={p.current?.name ?? ""}

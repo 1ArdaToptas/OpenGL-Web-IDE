@@ -26,6 +26,15 @@ function setup(over: Partial<ToolbarProps> = {}) {
 }
 
 describe("Toolbar", () => {
+  it("sol üstte uygulama adının solunda logo", () => {
+    setup();
+    const logo = screen.getByRole("img", { name: "OpenGL" });
+    const title = screen.getByRole("heading", { name: "OpenGL Web IDE" });
+    expect(logo.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(logo).toHaveClass("h-5"); // yazının satır yüksekliğiyle aynı (leading-5)
+    expect(title).toHaveClass("leading-5");
+  });
+
   it("butonlar bayraklara göre etkin/pasif", () => {
     setup({ flags: { canBuild: false, canRun: false, canStop: true } });
     expect(screen.getByRole("button", { name: "Derle" })).toBeDisabled();

@@ -14,11 +14,11 @@ describe("temalar", () => {
       ["acik", "Standart açık", false],
       ["orman", "Orman", false],
       ["gokyuzu", "Gökyüzü", false],
-      ["matrix", "Matrix", true],
-      ["valve", "Valve", true],
+      ["matrix", "Koyu yeşil", true],
+      ["valve", "Endüstri", true],
     ]);
     // Seçicide küçük önizleme: zemin, panel, vurgu
-    expect(THEMES.find((t) => t.id === "matrix")!.preview).toEqual(["#020a04", "#04140a", "#00e63b"]);
+    expect(THEMES.find((t) => t.id === "matrix")!.preview).toEqual(["#020a04", "#1d6b37", "#00e63b"]);
   });
 
   it("seçim saklanır; yoksa, bozuksa ya da depo kapalıysa standart", () => {
@@ -41,7 +41,7 @@ describe("temalar", () => {
     expect(st.getPropertyValue("--color-stage")).toBe("#0d0e0f");
     expect(st.colorScheme).toBe("dark");
     applyTheme("orman");
-    expect(st.getPropertyValue("--color-bg")).toBe("#f1f7f0");
+    expect(st.getPropertyValue("--color-bg")).toBe("#dfecdb");
     expect(st.colorScheme).toBe("light");
     expect(monacoTheme("orman")).toBe("oglide-orman");
   });
