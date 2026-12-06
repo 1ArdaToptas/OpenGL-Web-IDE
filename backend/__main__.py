@@ -16,8 +16,18 @@ from .config import REPO_ROOT, Settings
 FRONTEND_DIST = REPO_ROOT / "frontend" / "dist"
 
 
+# WS mesajı üst sınırı (kimlik doğrulama öncesi dahil). uvicorn varsayılanı 16 MB'tı: aynı makinedeki bir süreç
+# birkaç bağlantıyla servise yüzlerce MB tutturabiliyordu. En büyük meşru mesaj görüntü teklifi (SDP ≤ 64 KB).
+WS_MAX_BYTES = 128 * 1024
+
+
+def server_config(app, settings: Settings) -> uvicorn.Config:
+    return uvicorn.Config(app, host=settings.host, port=settings.port, log_level="info", server_header=False,
+                          ws_max_size=WS_MAX_BYTES)
+
+
 def serve(app, settings: Settings) -> None:
-    config = uvicorn.Config(app, host=settings.host, port=settings.port, log_level="info", server_header=False)
+    config = server_config(app, settings)
     logging_setup.install(settings.token, os.environ.get("USERPROFILE", str(Path.home())))
     uvicorn.Server(config).run()
 

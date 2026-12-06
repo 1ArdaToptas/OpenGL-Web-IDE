@@ -16,6 +16,8 @@ type Tree = { [name: string]: Tree | string };
 const SOURCE = /^src\/.+\.(c|cpp)$/;
 
 /** Derleyici argümanları (yalnızca beyaz listedeki ayarlar; kullanıcı serbest bayrak veremez). */
+export const MAX_PROGRAM_MEMORY = 1024 * 1024 * 1024;
+
 export function compileArgs(paths: string[], s: BuildSettings): string[] {
   const sources = paths.filter((p) => SOURCE.test(p)).sort();
   const cxx = sources.some((p) => p.endsWith(".cpp"));
@@ -37,6 +39,9 @@ export function compileArgs(paths: string[], s: BuildSettings): string[] {
     "-Wl,--allow-undefined", // gl*/glut* fonksiyonları JavaScript taklidinden içe aktarılır
     "-Wl,--export-table", // geri çağırma işaretçileri için fonksiyon tablosu
     "-Wl,--export=malloc", // glGetString dizeleri için bellek
+    // Program belleği en çok 1 GB (yerel moddaki Job Object sınırıyla aynı, engine/run.py RUN_LIMITS). Yoksa
+    // wasm32 4 GB'a dek büyür; ölçüm: bellek sızıntısı tarayıcıyı 6,3 GB'a çıkarıyordu. Aşınca malloc NULL döner.
+    `-Wl,--max-memory=${MAX_PROGRAM_MEMORY}`,
   ];
 }
 
@@ -57,11 +62,29 @@ export class BrowserCompiler {
   private worker: Worker | null = null;
   private nextId = 1;
   private pending = new Map<number, (r: CompileResult) => void>();
+  private idleTimer: ReturnType<typeof setTimeout> | null = null;
 
+  /**
+   * idleMs: son derlemeden bu kadar sonra derleyici Worker'ı kapatılır; clang'ın tuttuğu bellek tarayıcıya geri
+   * döner (ölçüm: docs/MEMORY-PERFORMANCE-AUDIT.md). Sonraki derleme Worker'ı önbellekteki dosyalardan yeniden açar.
+   */
   constructor(
     private createWorker: () => Worker = defaultWorker,
     private onProgress?: (done: number, total: number) => void,
+    private idleMs = 180_000,
   ) {}
+
+  private armIdle() {
+    if (this.idleTimer) clearTimeout(this.idleTimer);
+    this.idleTimer = null;
+    if (this.pending.size > 0 || !this.worker) return;
+    this.idleTimer = setTimeout(() => {
+      if (this.pending.size > 0) return;
+      this.worker?.terminate();
+      this.worker = null;
+      this.idleTimer = null;
+    }, this.idleMs);
+  }
 
   private ensureWorker(): Worker {
     if (!this.worker) {
@@ -74,6 +97,7 @@ export class BrowserCompiler {
         this.pending.delete(m.id!);
         const output = m.output ?? "";
         resolve({ ok: !!m.ok, wasm: m.wasm, output, diagnostics: parseDiagnostics(output), durationMs: Math.round(m.ms ?? 0) });
+        this.armIdle();
       };
     }
     return this.worker;
@@ -84,6 +108,8 @@ export class BrowserCompiler {
     const args = compileArgs(Object.keys(files), settings);
     return new Promise((resolve) => {
       this.pending.set(id, resolve);
+      if (this.idleTimer) clearTimeout(this.idleTimer);
+      this.idleTimer = null;
       this.ensureWorker().postMessage({ id, files: toTree(files), args });
     });
   }

@@ -12,6 +12,11 @@ describe("compileArgs", () => {
     expect(args).toContain("-O0");
   });
 
+  it("program belleği yerel moddaki gibi 1 GB ile sınırlı (sızıntı tarayıcıyı/bilgisayarı kilitlemesin)", () => {
+    expect(compileArgs(["src/main.c"], { config: "Debug" })).toContain("-Wl,--max-memory=1073741824");
+    expect(1073741824 % 65536).toBe(0); // WebAssembly sayfa boyutunun katı olmalı
+  });
+
   it("C++ dosyası varsa clang++ ve C++ standardı", () => {
     const args = compileArgs(["src/main.cpp"], { config: "Release", cxx_std: "20" });
     expect(args[0]).toBe("clang++");
@@ -31,8 +36,12 @@ describe("compileArgs", () => {
 class FakeWorker {
   posted: { id: number; files: Record<string, unknown>; args: string[] }[] = [];
   onmessage: ((e: { data: unknown }) => void) | null = null;
+  terminated = false;
   postMessage(m: { id: number; files: Record<string, unknown>; args: string[] }) {
     this.posted.push(m);
+  }
+  terminate() {
+    this.terminated = true;
   }
   emit(data: unknown) {
     this.onmessage?.({ data });
@@ -76,4 +85,48 @@ describe("BrowserCompiler", () => {
     expect((await b).wasm).toEqual(new Uint8Array([2]));
     expect(progress).toHaveBeenCalledWith(5_000_000, 10_000_000);
   });
+
+  it("boşta kalınca derleyici Worker'ı kapatılır (bellek geri verilir); sonraki derleme yenisini açar", async () => {
+    vi.useFakeTimers();
+    try {
+      const workers: FakeWorker[] = [];
+      const compiler = new BrowserCompiler(() => (workers.push(new FakeWorker()), workers.at(-1) as unknown as Worker), undefined, 1000);
+      const p = compiler.compile({ "src/a.c": "" }, {});
+      vi.advanceTimersByTime(5000); // derleme sürerken kapatılmaz
+      expect(workers[0].terminated).toBe(false);
+      workers[0].emit({ id: workers[0].posted[0].id, ok: true, wasm: new Uint8Array([1]), output: "" });
+      await p;
+      vi.advanceTimersByTime(999);
+      expect(workers[0].terminated).toBe(false);
+      vi.advanceTimersByTime(1);
+      expect(workers[0].terminated).toBe(true);
+      const q = compiler.compile({ "src/a.c": "" }, {});
+      expect(workers).toHaveLength(2);
+      workers[1].emit({ id: workers[1].posted[0].id, ok: true, wasm: new Uint8Array([2]), output: "" });
+      expect((await q).wasm).toEqual(new Uint8Array([2]));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("yeni derleme boşta kapatma sayacını sıfırlar", async () => {
+    vi.useFakeTimers();
+    try {
+      const worker = new FakeWorker();
+      const compiler = new BrowserCompiler(() => worker as unknown as Worker, undefined, 1000);
+      const done = async () => {
+        const p = compiler.compile({ "src/a.c": "" }, {});
+        worker.emit({ id: worker.posted.at(-1)!.id, ok: true, wasm: new Uint8Array([1]), output: "" });
+        await p;
+      };
+      await done();
+      vi.advanceTimersByTime(800);
+      await done();
+      vi.advanceTimersByTime(800);
+      expect(worker.terminated).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
+

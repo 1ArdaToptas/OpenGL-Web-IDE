@@ -127,6 +127,49 @@ test("sonsuz döngü sayfayı dondurmaz; Durdur anında çalışır", async ({ p
   await expect(button(page, "Çalıştır")).toBeEnabled();
 });
 
+test("sonsuz printf seli sekmeyi kilitlemez: Durdur anında çalışır, çıktı 1 MB'ta kesilir", async ({ page }) => {
+  await openWeb(page);
+  await createProject(page, uniqueName("sel"));
+  await page.locator(".monaco-editor .view-lines").first().click();
+  await page.keyboard.press("Control+A");
+  await insertCode(page, '#include <stdio.h>\nint main(void) { for (;;) printf("cok uzun bir satir cikti 0123456789\\n"); }\n');
+  await button(page, "Çalıştır").click();
+  await expect(page.getByRole("status")).toHaveText("Çalışıyor…", { timeout: 120_000 });
+  await page.waitForTimeout(5000); // sınır (1 MB) bu sürede çoktan aşılır; eskiden sekme burada boğuluyordu
+  const t0 = Date.now();
+  await button(page, "Durdur").click();
+  await page.getByRole("tab", { name: "Terminal" }).click();
+  await expect(terminal(page)).toContainText("çıktı sınırı aşıldı");
+  expect(Date.now() - t0).toBeLessThan(3000);
+  await expect(button(page, "Çalıştır")).toBeEnabled();
+});
+
+test("program belleği 1 GB ile sınırlı: malloc döngüsü NULL alır, program düzgün biter", async ({ page }) => {
+  await openWeb(page);
+  await createProject(page, uniqueName("bellek"));
+  await page.locator(".monaco-editor .view-lines").first().click();
+  await page.keyboard.press("Control+A");
+  await insertCode(
+    page,
+    '#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\nint main(void) { size_t n = 0; for (;;) { char *p = malloc(16u << 20); if (!p) break; memset(p, 1, 16u << 20); n++; }\n printf("ayrilan MB: %zu\\n", n * 16); return 0; }\n',
+  );
+  await button(page, "Çalıştır").click();
+  // Çalıştırma başlarken alt panel Görüntü'ye geçer (gizli xterm satır çizmez) ve program hızlı biter:
+  // Terminal'i her denemede yeniden seçip oku
+  await expect
+    .poll(
+      async () => {
+        await page.getByRole("tab", { name: "Terminal" }).click();
+        return terminal(page).innerText();
+      },
+      { timeout: 120_000 },
+    )
+    .toMatch(/ayrilan MB: \d+/);
+  const mb = Number((await terminal(page).innerText()).match(/ayrilan MB: (\d+)/)![1]);
+  expect(mb).toBeGreaterThan(512); // sınır makul: küçük programlar etkilenmez
+  expect(mb).toBeLessThanOrEqual(1024);
+});
+
 test("klavye ve fare tarayıcıdaki programa ulaşır", async ({ page }) => {
   await openWeb(page);
   await createProject(page, uniqueName("girdi"), "Klavye ve fare (animasyon)");
@@ -362,6 +405,49 @@ test("bir kez açılıp derlendikten sonra internet olmadan da açılır, derler
   } finally {
     await context.setOffline(false);
   }
+});
+
+test("yayınlanan sayfada CSP var; editör, derleme ve çalıştırma politikayı ihlal etmez", async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as unknown as { __csp: string[] }).__csp = [];
+    document.addEventListener("securitypolicyviolation", (e) =>
+      (window as unknown as { __csp: string[] }).__csp.push(`${e.violatedDirective} ${e.blockedURI}`),
+    );
+  });
+  await openWeb(page);
+  const csp = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute("content");
+  // Yönergeler tek tek: bazı güvenlik yazılımları (ör. Kaspersky) politikaya kendi adreslerini ekliyor
+  const directive = (name: string) => (csp ?? "").split(";").map((d) => d.trim().split(/\s+/)).find((d) => d[0] === name) ?? [];
+  expect(directive("script-src")).toEqual(expect.arrayContaining(["'self'", "'wasm-unsafe-eval'"]));
+  expect(directive("script-src")).not.toContain("'unsafe-eval'");
+  expect(directive("object-src")).toEqual(["object-src", "'none'"]);
+  await createProject(page, uniqueName("csp"));
+  await button(page, "Çalıştır").click();
+  await expect(page.getByLabel(/Program penceresi/)).toBeVisible({ timeout: 120_000 });
+  await button(page, "Durdur").click();
+  expect(await page.evaluate(() => (window as unknown as { __csp: string[] }).__csp)).toEqual([]);
+});
+
+test("yeni sürüm yayınlanınca önbellekteki eski sürüm dosyaları silinir, güncel olanlar kalır", async ({ page }) => {
+  await openWeb(page);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  // Önceki bir yayından kalmış gibi duran dosya; güncel sürümün ana betiği önbellekte olmalı
+  const stale = await page.evaluate(async () => {
+    const c = await caches.open("oglide-v1");
+    const url = new URL("assets/index-ESKISURUM.js", location.href).href;
+    await c.put(url, new Response("// eski", { headers: { "Content-Type": "text/javascript" } }));
+    return url;
+  });
+  const mainScript = await page.evaluate(() => (document.querySelector('script[src*="assets/index-"]') as HTMLScriptElement).src);
+  const manifest: string[] = await (await page.request.get("asset-manifest.json")).json();
+  expect(manifest).toContain(mainScript.split("/assets/")[1]);
+
+  await page.reload(); // sayfa ağdan gelir → manifestte olmayan girdiler silinir
+  await expect(page.getByText(/Tarayıcı modu/)).toBeVisible();
+  const has = (u: string) => page.evaluate(async (x) => !!(await (await caches.open("oglide-v1")).match(x)), u);
+  await expect.poll(() => has(stale)).toBe(false);
+  expect(await has(mainScript)).toBe(true);
 });
 
 test("glLineStipple ve glShadeModel(GL_FLAT): masaüstü GPU ile aynı sonuç", async ({ page }) => {

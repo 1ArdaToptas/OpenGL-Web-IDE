@@ -102,3 +102,15 @@ def test_dev_origin_must_be_loopback(monkeypatch, tmp_path):
     monkeypatch.setattr(entry, "serve", lambda app, settings: None)
     with pytest.raises(SystemExit):
         entry.main(["--workspace", str(tmp_path), "--dev-origin", "https://evil.com"])
+
+
+def test_server_config_limits_websocket_message_size(tmp_path):
+    """Kimlik doğrulamadan önce de geçerli: varsayılan 16 MB yerine en büyük meşru mesaja (SDP) göre sınır."""
+    from backend.app import STREAM_SDP_MAX, create_app
+    from backend.config import Settings
+
+    settings = Settings(token="t" * 32, workspace_root=tmp_path)
+    config = entry.server_config(create_app(settings), settings)
+    assert config.ws_max_size == entry.WS_MAX_BYTES
+    assert STREAM_SDP_MAX * 2 <= entry.WS_MAX_BYTES <= 256 * 1024
+    assert config.host == "127.0.0.1" and config.server_header is False

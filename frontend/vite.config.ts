@@ -2,12 +2,13 @@
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+import { assetManifest, cspMeta, monacoDompurify } from "./vite-plugins.mjs";
 
 const BACKEND = "127.0.0.1:8765";
 
 // Geliştirmede /api ve /ws backend'e aktarılır; backend `--dev-origin http://127.0.0.1:5173` ile başlatılmalı.
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), monacoDompurify(), assetManifest(), cspMeta()],
   server: {
     host: "127.0.0.1",
     port: 5173,

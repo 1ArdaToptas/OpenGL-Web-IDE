@@ -5,6 +5,7 @@ import { Glfw } from "./glfw";
 import { Glut, type InputEvent, MainLoopStarted } from "./glut";
 import { LegacyGL } from "./legacyGL";
 import { ModernGL } from "./modernGL";
+import { OutputBatcher } from "./outputBatch";
 import { Exit, createWasi } from "./wasi";
 
 declare const self: DedicatedWorkerGlobalScope;
@@ -22,12 +23,15 @@ let stopLoop: (() => void) | null = null;
 let done = false;
 
 const post = (m: unknown) => self.postMessage(m);
-const out = (type: "stdout" | "stderr") => (text: string) => post({ type, text });
+// Çıktı toplu ve sınırlı gönderilir (outputBatch.ts); sınır start mesajıyla gelir
+let output = new OutputBatcher({ send: (type, text) => post({ type, text }), onTruncated: () => post({ type: "truncated" }) });
+const out = (type: "stdout" | "stderr") => (text: string) => output.write(type, text);
 
 function exit(code: number, reason: "exit" | "error") {
   if (done) return;
   done = true;
   stopLoop?.();
+  output.flush();
   post({ type: "exit", code, reason });
 }
 
@@ -35,7 +39,7 @@ function programError(e: unknown) {
   if (e instanceof Exit) return exit(e.code, "exit");
   if (e instanceof MainLoopStarted) return;
   // Bellek dışı erişim, sıfıra bölme vb. WebAssembly tuzakları
-  post({ type: "stderr", text: `\nÇalışma hatası: ${e instanceof Error ? e.message : String(e)}\n` });
+  out("stderr")(`\nÇalışma hatası: ${e instanceof Error ? e.message : String(e)}\n`);
   exit(1, "error");
 }
 
@@ -45,9 +49,15 @@ interface Start {
   env: Record<string, string>;
   profile: "legacy" | "modern";
   files: Record<string, string>;
+  maxOutputBytes?: number;
 }
 
-async function start({ wasm, canvas, env, profile, files }: Start) {
+async function start({ wasm, canvas, env, profile, files, maxOutputBytes }: Start) {
+  output = new OutputBatcher({
+    send: (type, text) => post({ type, text }),
+    onTruncated: () => post({ type: "truncated" }),
+    limitBytes: maxOutputBytes,
+  });
   let instance: WebAssembly.Instance;
   const exports = () => instance.exports as unknown as {
     memory: WebAssembly.Memory;
@@ -144,6 +154,7 @@ self.onmessage = (e: MessageEvent) => {
   const m = e.data as ({ type: "start" } & Start) | { type: "input"; event: InputEvent };
   if (m.type === "start") {
     start({ ...m, profile: m.profile ?? "legacy", files: m.files ?? {} }).catch((err) => {
+      output.flush();
       post({ type: "error", message: err instanceof Error ? err.message : String(err) });
     });
   } else if (m.type === "input" && !done) {

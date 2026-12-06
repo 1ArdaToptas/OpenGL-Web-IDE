@@ -22,11 +22,15 @@ class EventHub:
 
     def unsubscribe(self, project: str, q: asyncio.Queue) -> None:
         with self._lock:
-            self._subs[project].pop(q, None)
+            subs = self._subs.get(project)
+            if subs is not None:
+                subs.pop(q, None)
+                if not subs:
+                    del self._subs[project]  # son abone gitti: boş kayıt bellekte kalmasın
 
     def publish(self, project: str, event: dict) -> None:
         with self._lock:
-            targets = list(self._subs[project].items())
+            targets = list(self._subs.get(project, {}).items())  # get: abonesizlere kayıt açma
         for q, loop in targets:
             try:
                 loop.call_soon_threadsafe(self._put, q, event)

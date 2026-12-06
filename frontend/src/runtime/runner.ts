@@ -29,7 +29,8 @@ type WorkerMessage =
   | { type: "stdout" | "stderr" | "title"; text: string }
   | { type: "size"; width: number; height: number }
   | { type: "exit"; code: number; reason: "exit" | "error" }
-  | { type: "error"; message: string };
+  | { type: "error"; message: string }
+  | { type: "truncated" };
 
 // Yazdırılabilir karakterlerin yanında iletilen özel tuşlar (GLFW programları için).
 const SPECIAL_KEYS = new Set(["Escape", "Enter", "Tab", "Backspace", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
@@ -70,7 +71,10 @@ export class ProgramRunner {
     worker.onmessage = (e: MessageEvent<WorkerMessage>) => this.onMessage(e.data);
     const offscreen = canvas.transferControlToOffscreen();
     const buffer = wasm.slice().buffer; // kopya: çağıranın dizisi aktarımla boşalmasın
-    worker.postMessage({ type: "start", wasm: buffer, canvas: offscreen, env, profile, files }, [offscreen, buffer]);
+    worker.postMessage(
+      { type: "start", wasm: buffer, canvas: offscreen, env, profile, files, maxOutputBytes: this.o.maxOutputBytes ?? 1_000_000 },
+      [offscreen, buffer],
+    );
     this.timer = setTimeout(() => this.finish(1, "timeout"), timeoutMs);
     this.listen();
   }
@@ -83,6 +87,7 @@ export class ProgramRunner {
     if (this.finished) return;
     if (m.type === "stdout" || m.type === "stderr") this.output(m.type, m.text);
     else if (m.type === "title") this.o.onTitle?.(m.text);
+    else if (m.type === "truncated") this.truncated = true; // Worker sınırı uyguladı; sonrası gelmez
     else if (m.type === "size") {
       this.size = [m.width, m.height];
       this.fit();
