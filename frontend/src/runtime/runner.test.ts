@@ -32,6 +32,7 @@ function fakeCanvas() {
     removeEventListener: (t: string) => listeners.delete(t),
     focus: () => {},
     style: {} as Record<string, string>,
+    dataset: {} as Record<string, string>,
   };
   return { canvas: canvas as unknown as HTMLCanvasElement, listeners, offscreen };
 }
@@ -150,6 +151,35 @@ describe("ProgramRunner", () => {
     worker.emit({ type: "error", message: "WebGL2 yok" });
     expect(onOutput).toHaveBeenCalledWith("stderr", expect.stringContaining("WebGL2 yok"));
     expect(onExit.mock.calls[0][0]).toMatchObject({ reason: "error" });
+  });
+
+  it("görüntü zemini programın glClearColor rengi (varsayılan siyah); pencere boyutu tuvale yazılır", () => {
+    const { worker } = setup();
+    const parent = { clientWidth: 1000, clientHeight: 800, style: {} as Record<string, string> };
+    (lastCanvas as unknown as { parentElement: unknown }).parentElement = parent;
+    worker.emit({ type: "size", width: 400, height: 300 });
+    expect(parent.style.backgroundColor).toBe("rgb(0,0,0)");
+    expect(lastCanvas.dataset.programSize).toBe("400x300");
+    worker.emit({ type: "clear", rgb: [26, 26, 31] });
+    expect(parent.style.backgroundColor).toBe("rgb(26,26,31)");
+    worker.emit({ type: "size", width: 500, height: 300 }); // program rengini değiştirdiyse ezilmez
+    expect(parent.style.backgroundColor).toBe("rgb(26,26,31)");
+  });
+
+  it("görüntü taşınınca/yeniden sığınca programa expose (yeniden çiz) gider; gizliyken gitmez", () => {
+    const worker = new FakeWorker();
+    const { canvas } = fakeCanvas();
+    let refit: EventListener | null = null;
+    const parent = { clientWidth: 900, clientHeight: 700, style: {}, dataset: {}, addEventListener: (_t: string, f: EventListener) => (refit = f), removeEventListener: () => {} };
+    (canvas as unknown as { parentElement: unknown }).parentElement = parent;
+    const runner = new ProgramRunner({ canvas, wasm: new Uint8Array([0, 97, 115, 109]), onOutput: vi.fn(), onExit: vi.fn(), createWorker: () => worker as unknown as Worker });
+    runner.start();
+    refit!(new Event("x"));
+    expect(worker.posted.at(-1)!.msg).toEqual({ type: "input", event: { type: "expose" } });
+    const n = worker.posted.length;
+    (canvas as unknown as { clientWidth: number }).clientWidth = 0; // gizli sekme
+    refit!(new Event("x"));
+    expect(worker.posted).toHaveLength(n);
   });
 
   it("fare olaylarını kenarlık ve ölçek hesaba katılarak pencere koordinatına çevirir", () => {

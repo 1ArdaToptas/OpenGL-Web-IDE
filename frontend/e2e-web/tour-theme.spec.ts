@@ -35,15 +35,16 @@ const toTop = (page: Page) => page.keyboard.press(test.info().project.name === "
 test.describe("tanıtım turu", () => {
   test("ilk girişte açılır; İleri/Geri; her adım doğru alanı vurgular; Bitir kalıcı; ? yeniden başlatır", ALL, async ({ page }) => {
     await openWeb(page);
-    await expect(tour(page)).toContainText("1/5");
+    await expect(tour(page)).toContainText("1/6");
     await expect(tour(page)).toContainText("Yeni proje");
     await expect(active(page)).toHaveAttribute("data-tour", "new-project");
 
     const expected = [
-      ["2/5", "Projeler ve örnekler", ["projects"]],
-      ["3/5", "Çalıştır", ["run"]],
-      ["4/5", "Çıktı ve hatalar", ["output"]],
-      ["5/5", "Arayüz", ["theme", "splitter", "help"]],
+      ["2/6", "Projeler ve örnekler", ["projects"]],
+      ["3/6", "Çalıştır", ["run"]],
+      ["4/6", "Çıktı ve hatalar", ["output"]],
+      ["5/6", "Ayrı pencere", ["viewer"]],
+      ["6/6", "Arayüz", ["theme", "splitter", "help"]],
     ] as const;
     for (const [n, title, targets] of expected) {
       await tour(page).getByRole("button", { name: "İleri" }).click();
@@ -51,10 +52,10 @@ test.describe("tanıtım turu", () => {
       await expect(tour(page)).toContainText(title);
       await expect(active(page)).toHaveCount(targets.length);
       for (const t of targets) await expect(page.locator(`[data-tour="${t}"]`)).toHaveAttribute("data-tour-active", "true");
-      if (n === "3/5") await expect(tour(page)).toContainText(/tarayıcında/); // tarayıcı modunda "sunucu" denmez
+      if (n === "3/6") await expect(tour(page)).toContainText(/tarayıcında/); // tarayıcı modunda "sunucu" denmez
     }
     await tour(page).getByRole("button", { name: "Geri" }).click();
-    await expect(tour(page)).toContainText("4/5");
+    await expect(tour(page)).toContainText("5/6");
     await tour(page).getByRole("button", { name: "İleri" }).click();
     await tour(page).getByRole("button", { name: "Bitir" }).click();
     await expect(tour(page)).toBeHidden();
@@ -64,7 +65,7 @@ test.describe("tanıtım turu", () => {
     await expect(page.getByText(/Tarayıcı modu/)).toBeVisible();
     await expect(tour(page)).toBeHidden();
     await page.getByRole("button", { name: "Yardım: tanıtım turu" }).click();
-    await expect(tour(page)).toContainText("1/5");
+    await expect(tour(page)).toContainText("1/6");
   });
 
   test("Geç (ve Esc) turu kapatır, bir daha kendiliğinden açılmaz", ALL, async ({ page }) => {
@@ -84,14 +85,14 @@ test.describe("tanıtım turu", () => {
     await page.setViewportSize({ width: 375, height: 812 });
     await openWeb(page);
     await expect(tour(page)).toHaveAttribute("data-placement", "sheet");
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 5; i++) {
       const box = (await tour(page).boundingBox())!;
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(375);
       expect(box.y + box.height).toBeLessThanOrEqual(812);
       await tour(page).getByRole("button", { name: "İleri" }).click();
     }
-    await expect(tour(page)).toContainText("5/5");
+    await expect(tour(page)).toContainText("6/6");
   });
 
   test("balon seçili temanın renklerini kullanır", ALL, async ({ page }) => {

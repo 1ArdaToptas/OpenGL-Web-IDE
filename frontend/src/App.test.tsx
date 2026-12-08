@@ -417,13 +417,13 @@ describe("App", () => {
     const deps = makeDeps();
     render(<App token={null} mode="web" deps={deps} />);
     const tour = await screen.findByRole("dialog", { name: "Tanıtım turu" });
-    expect(tour).toHaveTextContent("1/5");
+    expect(tour).toHaveTextContent("1/6");
     expect(screen.getByRole("button", { name: "Yeni proje" })).toHaveAttribute("data-tour-active", "true");
     await userEvent.click(within(tour).getByRole("button", { name: "Geç" }));
     expect(screen.queryByRole("dialog", { name: "Tanıtım turu" })).not.toBeInTheDocument();
     expect(localStorage.getItem("oglide.tour")).toBe("done");
     await userEvent.click(screen.getByRole("button", { name: "Yardım: tanıtım turu" }));
-    expect(screen.getByRole("dialog", { name: "Tanıtım turu" })).toHaveTextContent("1/5");
+    expect(screen.getByRole("dialog", { name: "Tanıtım turu" })).toHaveTextContent("1/6");
   });
 
   it("aynı dosya adlı başka projeye geçince editör yeni projenin dosyasını açar (eski sekme kalıntısı yok)", async () => {

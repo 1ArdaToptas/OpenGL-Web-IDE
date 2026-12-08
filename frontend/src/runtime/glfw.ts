@@ -72,6 +72,7 @@ export class Glfw {
 
   /** Durum hemen güncellenir (glfwGetKey); geri çağırmalar glfwPollEvents'te çalışır (GLFW davranışı). */
   input(e: InputEvent) {
+    if (e.type === "expose") return; // GLFW programı döngüsünde zaten her karede çizer
     if (e.type === "key" || e.type === "keyup") {
       const code = glfwKeyFromBrowser(e.key);
       if (code < 0) return;
@@ -123,7 +124,7 @@ export class Glfw {
             this.call(this.cb.key, WINDOW, code, 0, e.type === "key" ? PRESS : RELEASE, 0);
           } else if (e.type === "mouse") {
             this.call(this.cb.mouse, WINDOW, e.button, e.state === 0 ? PRESS : RELEASE, 0);
-          } else {
+          } else if (e.type === "move") {
             this.call(this.cb.cursor, WINDOW, e.x, e.y);
           }
         }

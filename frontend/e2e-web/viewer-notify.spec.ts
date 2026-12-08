@@ -154,7 +154,7 @@ test("ayrı pencere: oran korunarak ölçeklenir, büyütülür; tam ekran ve se
   let b = await box();
   expect(Math.abs(b.width / b.height - 2)).toBeLessThan(0.05); // 400×200 oranı korunur
   await popup.setViewportSize({ width: 500, height: 600 });
-  await expect.poll(async () => (await box()).width, { timeout: 5000 }).toBeLessThan(500);
+  await expect.poll(async () => (await box()).width, { timeout: 5000 }).toBeLessThanOrEqual(500); // pencereye tam sığar
   b = await box();
   expect(Math.abs(b.width / b.height - 2)).toBeLessThan(0.05);
   expect(near(await centerPixel(canvas, page), [0, 255, 0], 10)).toBe(true);
@@ -176,6 +176,63 @@ test("ayrı pencere: oran korunarak ölçeklenir, büyütülür; tam ekran ve se
   await Promise.all([popup.waitForEvent("close"), popup.getByRole("button", { name: "Sekmeye geri al" }).click().catch(() => {})]);
   await expect(programWindow(page)).toBeVisible();
   await expect(page.getByRole("status")).toHaveText("Çalışıyor…");
+  await button(page, "Durdur").click();
+});
+
+/** Bir kez çizen (idle yok) program: tarayıcı son kareyi atarsa ancak expose → display ile geri gelir. */
+const staticProgram = [
+  "#include <GL/glut.h>",
+  "static void d(void) { glClear(GL_COLOR_BUFFER_BIT); glColor3f(1.0f, 0.5f, 0.0f); glRectf(-0.5f, -0.5f, 0.5f, 0.5f); glFlush(); }",
+  "int main(int argc, char **argv) { glutInit(&argc, argv); glutInitWindowSize(500, 400); glutCreateWindow(\"s\");",
+  "glClearColor(0.0f, 0.0f, 0.5f, 1.0f); glutDisplayFunc(d); glutMainLoop(); return 0; }",
+  "",
+].join("\n");
+const hostBg = (canvas: Locator) => canvas.evaluate((c) => getComputedStyle(c.parentElement!).backgroundColor);
+
+test("ayrı pencere programın pencere boyutunda açılır; zemin glClearColor; geri alınca/boyutlanınca görüntü kaybolmaz", async ({ page, context }) => {
+  await openWeb(page);
+  await createProject(page, uniqueName("statik"));
+  await setCode(page, staticProgram);
+  await runAndWait(page);
+  const ORANGE = [255, 128, 0];
+  await expect.poll(async () => near(await centerPixel(programWindow(page), page), ORANGE, 12), { timeout: 20_000 }).toBe(true);
+  await expect.poll(() => hostBg(programWindow(page))).toBe("rgb(0, 0, 128)"); // tema değil programın rengi
+
+  const popupPromise = context.waitForEvent("page");
+  await page.getByRole("button", { name: "Ayrı pencerede aç" }).click();
+  const popup = await popupPromise;
+  const canvas = programWindow(popup);
+  await expect(canvas).toBeVisible();
+  // 500×400 program → tuval doğal boyutta (+2 px kenarlık); Firefox iç yüksekliği birkaç px eksik verebilir
+  await expect.poll(async () => Math.round((await canvas.boundingBox())!.width), { timeout: 5000 }).toBeGreaterThanOrEqual(480);
+  const cb = (await canvas.boundingBox())!;
+  expect(cb.width).toBeLessThanOrEqual(503);
+  expect(Math.abs(cb.width / cb.height - 502 / 402)).toBeLessThan(0.03);
+  expect(await hostBg(canvas)).toBe("rgb(0, 0, 128)");
+  await expect.poll(async () => near(await centerPixel(canvas, page), ORANGE, 12), { timeout: 10_000 }).toBe(true);
+
+  // Sekmeye geri al → aynı görüntü ana sekmede (program yalnız bir kez çizmiş olsa da)
+  await Promise.all([popup.waitForEvent("close"), popup.getByRole("button", { name: "Sekmeye geri al" }).click().catch(() => {})]);
+  await expect.poll(async () => near(await centerPixel(programWindow(page), page), ORANGE, 12), { timeout: 10_000 }).toBe(true);
+
+  // Sekme değiştir ve bölücüyü büyüt/küçült → görüntü bozulmaz, oran korunur
+  await page.getByRole("tab", { name: "Terminal" }).click();
+  await page.getByRole("tab", { name: "Görüntü" }).click();
+  await expect.poll(async () => near(await centerPixel(programWindow(page), page), ORANGE, 12), { timeout: 10_000 }).toBe(true);
+  const sep = page.getByRole("separator", { name: "Kod ve çıktı bölücüsü" });
+  for (const y of [120, 760, 300]) {
+    const sb = (await sep.boundingBox())!;
+    await page.mouse.move(sb.x + sb.width / 2, sb.y + sb.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(sb.x + sb.width / 2, y, { steps: 8 });
+    await page.mouse.up();
+    const slot = (await page.getByTestId("view-slot").boundingBox())!;
+    await expect.poll(async () => {
+      const b = (await programWindow(page).boundingBox())!;
+      return b.width <= slot.width + 1 && b.height <= slot.height + 1 && Math.abs(b.width / b.height - 502 / 402) < 0.05;
+    }, { timeout: 5000 }).toBe(true);
+    await expect.poll(async () => near(await centerPixel(programWindow(page), page), ORANGE, 12), { timeout: 10_000 }).toBe(true);
+  }
   await button(page, "Durdur").click();
 });
 

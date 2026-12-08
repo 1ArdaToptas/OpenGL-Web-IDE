@@ -147,10 +147,16 @@ describe("viewerDom", () => {
     link.remove();
   });
 
-  it("popupFeatures ekrana sığar ve en-boy oranını izler", () => {
-    expect(popupFeatures(1920, 1080, 4 / 3)).toBe("popup=yes,width=960,height=760,left=480,top=160");
-    const small = popupFeatures(400, 300);
-    expect(small).toContain("width=320");
-    expect(small).toContain("height=240");
+  it("popupFeatures: programın pencere boyutu + başlık; ekrana sığmazsa oran korunarak küçülür", () => {
+    // 400×200 program → içerik 402×(202 + 41 başlık), ekranda ortalı
+    expect(popupFeatures(1920, 1080, [400, 200])).toBe("popup=yes,width=402,height=243,left=759,top=419");
+    expect(popupFeatures(1920, 1080)).toContain("width=642,height=523"); // boyut bilinmiyorsa 640×480
+    const big = popupFeatures(1920, 1080, [3000, 2000]);
+    const [w, h] = [Number(/width=(\d+)/.exec(big)![1]), Number(/height=(\d+)/.exec(big)![1])];
+    expect(h).toBeLessThanOrEqual(1080 - 80);
+    expect(Math.abs((w - 2) / (h - 41 - 2) - 1.5)).toBeLessThan(0.01);
+    const tiny = popupFeatures(400, 300);
+    expect(tiny).toContain("width=320");
+    expect(tiny).toContain("height=240");
   });
 });

@@ -18,7 +18,9 @@ const SPECIAL_KEYS: Record<string, number> = {
 export type InputEvent =
   | { type: "key" | "keyup"; key: string; x: number; y: number }
   | { type: "mouse"; button: number; state: number; x: number; y: number }
-  | { type: "move"; x: number; y: number };
+  | { type: "move"; x: number; y: number }
+  /** Pencere yeniden göründü/taşındı/boyutlandı: tarayıcı son kareyi atmış olabilir → GLUT gibi yeniden çiz. */
+  | { type: "expose" };
 
 interface Surface {
   width: number;
@@ -110,6 +112,9 @@ export class Glut {
       this.call(this.cb.mouse, e.button, e.state, e.x, e.y);
     } else if (e.type === "move") {
       this.call(this.buttons.size ? this.cb.motion : this.cb.passive, e.x, e.y);
+    } else if (e.type === "expose") {
+      this.redisplay = true; // gerçek GLUT'ta da pencere açığa çıkınca display çağrılır
+      this.schedule();
     }
   }
 

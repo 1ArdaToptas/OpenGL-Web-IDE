@@ -105,6 +105,21 @@ async function start({ wasm, canvas, env, profile, files, maxOutputBytes }: Star
     env_ = { ...gl.imports(), ...glut.imports() };
   }
 
+  // Görüntü alanının zemini programın glClearColor rengiyle boyansın (tema rengi değil): değişince bildir
+  const glClearColor = env_.glClearColor as ((r: number, g: number, b: number, a: number) => void) | undefined;
+  if (glClearColor) {
+    let last = "";
+    env_.glClearColor = (r: number, g: number, b: number, a: number) => {
+      glClearColor(r, g, b, a);
+      const rgb = [r, g, b].map((v) => Math.round(Math.min(1, Math.max(0, v)) * 255));
+      const key = rgb.join(",");
+      if (key !== last) {
+        last = key;
+        post({ type: "clear", rgb });
+      }
+    };
+  }
+
   // Sleep (Windows; eski GLAUX/GLUT örneklerinde main'de çiz → glFlush → Sleep(3000) → çık):
   // main sırasında JSPI ile gerçekten bekler — kare ekranda görünür ve süre kadar kalır. GLUT geri çağırmalarının
   // içinde askıya alınamaz (JS'ten çağrılırlar): orada en çok 5 sn meşgul bekleme (kare bekleme bitince görünür).

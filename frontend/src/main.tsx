@@ -31,7 +31,8 @@ if (token) {
 } else {
   // Tarayıcı modu (ADR-019): kurulum yok; derleme ve çalıştırma bu tarayıcıda, ziyaretçinin donanımında.
   const canvasHost = document.createElement("div");
-  canvasHost.className = "flex h-full w-full items-center justify-center";
+  // min-w-0/min-h-0: kap tuvalin boyutuna takılmadan küçülebilsin (yoksa panel daralınca tuval küçülmez, taşar)
+  canvasHost.className = "flex h-full min-h-0 w-full min-w-0 items-center justify-center overflow-hidden";
 
   const rendererInfo = () => {
     const gl = document.createElement("canvas").getContext("webgl2");
@@ -77,7 +78,8 @@ if (token) {
       canvas.height = 600;
       canvas.tabIndex = 0;
       canvas.setAttribute("aria-label", "Program penceresi (tıklayın veya odaklayıp tuşa basın)");
-      canvas.className = "max-h-full max-w-full border border-border bg-stage outline-none focus-visible:outline-info";
+      canvas.className = "max-h-full max-w-full border border-transparent outline-none focus-visible:outline-info";
+      canvasHost.style.backgroundColor = ""; // yeni programın arka plan rengi gelene dek tema rengi
       canvasHost.replaceChildren(canvas);
       return canvas;
     },

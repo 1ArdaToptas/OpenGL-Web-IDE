@@ -10,11 +10,12 @@ const memory = () => {
 };
 
 describe("tur adımları ve saklama", () => {
-  it("5 adım, sırası ve hedefleri; çalıştırma metni moda göre doğru", () => {
+  it("6 adım, sırası ve hedefleri; çalıştırma metni moda göre doğru", () => {
     const web = TOUR_STEPS(true);
-    expect(web.map((s) => s.title)).toEqual(["Yeni proje", "Projeler ve örnekler", "Çalıştır", "Çıktı ve hatalar", "Arayüz"]);
-    expect(web.map((s) => s.targets[0])).toEqual(["new-project", "projects", "run", "output", "theme"]);
-    expect(web[4].targets).toEqual(["theme", "splitter", "help"]);
+    expect(web.map((s) => s.title)).toEqual(["Yeni proje", "Projeler ve örnekler", "Çalıştır", "Çıktı ve hatalar", "Ayrı pencere", "Arayüz"]);
+    expect(web.map((s) => s.targets[0])).toEqual(["new-project", "projects", "run", "output", "viewer", "theme"]);
+    expect(web[4].text).toMatch(/program durmaz/);
+    expect(web[5].targets).toEqual(["theme", "splitter", "help"]);
     expect(web[2].text).toMatch(/tarayıcında/);
     expect(web[2].text).not.toMatch(/sunucu/);
     expect(TOUR_STEPS(false)[2].text).toMatch(/bilgisayarındaki derleyici/);
@@ -69,19 +70,19 @@ describe("<Tour>", () => {
   }
 
   it("adım göstergesi, İleri/Geri, son adımda Bitir", async () => {
-    withTargets(["new-project", "projects", "run", "output", "theme"]);
+    withTargets(["new-project", "projects", "run", "output", "viewer", "theme"]);
     const onClose = vi.fn();
     render(<Tour steps={steps} onClose={onClose} />);
     const dialog = screen.getByRole("dialog", { name: "Tanıtım turu" });
-    expect(dialog).toHaveTextContent("1/5");
+    expect(dialog).toHaveTextContent("1/6");
     expect(screen.getByRole("button", { name: "Geri" })).toBeDisabled();
     await userEvent.click(screen.getByRole("button", { name: "İleri" }));
-    expect(dialog).toHaveTextContent("2/5");
+    expect(dialog).toHaveTextContent("2/6");
     expect(dialog).toHaveTextContent("Projeler ve örnekler");
     await userEvent.click(screen.getByRole("button", { name: "Geri" }));
-    expect(dialog).toHaveTextContent("1/5");
-    for (let i = 0; i < 4; i++) await userEvent.click(screen.getByRole("button", { name: /İleri|Bitir/ }));
-    expect(dialog).toHaveTextContent("5/5");
+    expect(dialog).toHaveTextContent("1/6");
+    for (let i = 0; i < 5; i++) await userEvent.click(screen.getByRole("button", { name: /İleri|Bitir/ }));
+    expect(dialog).toHaveTextContent("6/6");
     await userEvent.click(screen.getByRole("button", { name: "Bitir" }));
     expect(onClose).toHaveBeenCalledWith("done");
   });

@@ -138,7 +138,7 @@ export function ViewerWindow({ win, host, home, title, theme, onDock }: ViewerWi
   const controls = (
     <div role="toolbar" aria-label="Görüntü penceresi denetimleri" className="flex items-center gap-1">
       {!win && (
-        <button type="button" aria-label="Küçült" title="Küçült" aria-pressed={minimized} onClick={() => setMinimized((m) => !m)} className={btn}>
+        <button type="button" aria-label={minimized ? "Geri yükle" : "Küçült"} title={minimized ? "Geri yükle" : "Küçült"} aria-pressed={minimized} onClick={() => setMinimized((m) => !m)} className={btn}>
           <Icon name="minimize" />
         </button>
       )}
@@ -187,7 +187,7 @@ export function ViewerWindow({ win, host, home, title, theme, onDock }: ViewerWi
         {controls}
       </header>
       {/* Küçültülünce sahne gizlenir ama bağlı kalır: program ve tuval yaşamaya devam eder */}
-      <div ref={stageRef} className="min-h-0 flex-1 bg-stage p-2" hidden={minimized} data-testid="viewer-stage" />
+      <div ref={stageRef} className="min-h-0 flex-1 bg-stage" hidden={minimized} data-testid="viewer-stage" />
     </div>
   );
 

@@ -28,10 +28,27 @@ Tüm renkler tema değişkenleri (`bg-surface`, `text-fg`, `border-danger` …);
 - **Düğme:** alt panel sekme çubuğunun (Terminal · Sorunlar · Görüntü) sağ ucunda, `ml-auto`; ipucu "Ayrı pencerede aç", `aria-pressed`. `md` ve üstünde kısa yazı, dar ekranda yalnız simge. Not: "sekme çubuğu" olarak görüntünün yaşadığı **çıktı** sekme çubuğu seçildi; editör dosya sekmeleri çubuğuna taşımak tek satırlık iştir.
 - **Aynı render oturumu:** sahte/yeni canvas yok. Tarayıcı modunda programın canvas'ını taşıyan kapsayıcı (`canvasHost`; canvas `transferControlToOffscreen` ile Worker'da çizer) `window.open("")` ile açılan aynı kökenli pencerenin belgesine `adoptNode` ile **taşınır**. Worker, OffscreenCanvas ve girdi dinleyicileri aynen sürer (Edge ve Firefox'ta deneyle doğrulandı). Yerel modda WebRTC `<video>` (StreamView) aynı şekilde sabit bir kapsayıcıya portal'lanıp taşınır; belge değişiminde duraklayan video `play()` ile sürdürülür.
 - **Senkron / yeniden çalıştırma:** yeni çalıştırma canvas'ı aynı kapsayıcıya koyduğu için görüntü kendiliğinden ayrı pencerede güncellenir.
+- **Boyut:** ayrı pencere programın kendi pencere boyutunda açılır (`glutInitWindowSize` / `glfwCreateWindow`; runner boyutu tuvale `data-program-size` olarak yazar) + 41 px başlık; ekrana sığmazsa oran korunarak küçülür, boyut bilinmiyorsa 640×480.
+- **Zemin rengi:** görüntü alanı (sekmede ve ayrı pencerede) tema rengi değil programın `glClearColor` rengiyle dolar: Worker `glClearColor` çağrısını sarar, renk değişince `clear` iletisi gönderir; çağrılmazsa OpenGL varsayılanı siyah. Tuval kenarlığı saydam: program penceresi alanla kesintisiz görünür.
 - **Ölçek:** pencerede `ResizeObserver` → `REFIT_EVENT` → `fit()`; oran korunur, ayrı pencerede büyütülür. Büyütme CSS ölçeğidir: çizim tamponu programın pencere boyutunda kalır (GLUT `reshape` anlamını değiştirmemek için; bkz. §6).
+- **Yeniden çizim (expose):** görüntü taşındığında, sekme yeniden göründüğünde ya da boyutu değiştiğinde runner Worker'a `expose` gönderir; GLUT taklidi gerçek GLUT gibi `display`'i yeniden çağırır (GLFW programları zaten her karede çizer). Böylece yalnız bir kez çizen programlarda tarayıcı son kareyi atsa bile görüntü geri gelir.
 - **Kapatma:** pencere kapanınca (`pagehide`) kapsayıcı ana arayüzdeki yuvaya döner, Görüntü sekmesi seçilir, **program durdurulmaz**. Ana sayfa kapanırsa ayrı pencere de kapanır.
 - **Denetimler:** Büyüt / Normal boyut (açılır pencerede `moveTo`/`resizeTo`, panelde kenar boşluğu), Tam ekran / Tam ekrandan çık (`requestFullscreen`), Sekmeye geri al, Kapat; uygulama içi panelde ayrıca Küçült (görüntü gizlenir, oturum sürer) ve Escape.
 - **Yedek:** `window.open` `null` dönerse (engelleyici) bilgi bildirimi + uygulama içi genişletilmiş panel.
+
+### 3.1 Kullanıcı geri bildirimiyle yapılan düzeltmeler (2026-12-08)
+
+| Bildirilen | Neden / bulgu | Düzeltme |
+|---|---|---|
+| Sekmeye geri alınca görüntü kayboluyor | Edge, Firefox (gerçek GPU) ve yerleşik tarayıcıda yeniden üretilemedi; olası neden: tarayıcının taşıma/gizleme sonrası OffscreenCanvas karesini atması, yalnız bir kez çizen programın yeniden çizmemesi | `expose` → `display` (yukarıda); E2E: bir kez çizen programla geri al, sekme değiştir, bölücü sürükle → merkez piksel aynı |
+| Zemin tema rengi | Kap ve sahne `bg-stage` + `p-2` dolgu | Program rengi (yukarıda); dolgu kaldırıldı |
+| Ayrı pencere program boyutunda değil | Sabit 960 px genişlik | Program boyutu + başlık (yukarıda); E2E: 500×400 program → tuval doğal boyutta |
+| Bölücüyle büyüt/küçült → görüntü bozuluyor | Tuval kabı esnek öğe olarak `min-width: auto` ile tuval genişliğinin altına inemiyordu; dar panelde tuval taşıyor/kırpılıyordu | Kap `min-w-0 min-h-0 overflow-hidden`; E2E: bölücü 3 konum + dar pencere → tuval yuvaya sığar, oran korunur |
+| Turda ayrı pencere yok | — | 5. adım "Ayrı pencere" (`data-tour="viewer"`), tur 6 adım |
+
+Ayrıca uygulama içi panelde Küçült düğmesi küçültülünce "Geri yükle" olur.
+
+Düzeltme turunun testleri: vitest **494/494** (yeni: GLUT expose, runner zemin rengi ve expose, popupFeatures program boyutu, tur 6 adım); web E2E tam koşu 100 geçti, 4 kaldı, 1 atlandı. Kalan 4 (Edge + Firefox'ta `glLineStipple` ve `display list` testleri) uygulama hatası değildi: dolgu kalkınca panel ölçeği değişti, 800×600 tuval küçültülürken 1–2 px çizgiler karıştı ve sabit satır örneklemesi çizgiyi kaçırdı (ekran görüntüsünde çizim doğru). Bu iki test tuvali 1:1 gösterecek yükseklikte pencereyle çalışacak şekilde düzeltildi ve 4/4 geçti; tam koşu bu düzeltmeden sonra yinelenmedi. Yerel E2E **10/10**.
 
 ## 4. Taşınan uyarılar / onaylar
 

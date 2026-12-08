@@ -437,9 +437,10 @@ function IdeApp({ token, deps: injected, mode = "local", canvasHost, downloads, 
       viewer.win?.focus();
       return;
     }
-    const canvas = viewHost.querySelector("canvas");
-    const aspect = canvas && canvas.clientHeight > 0 ? canvas.clientWidth / canvas.clientHeight : 4 / 3;
-    const win = window.open("", "oglide-goruntu", popupFeatures(window.screen.availWidth, window.screen.availHeight, aspect));
+    // Pencere programın kendi pencere boyutunda açılır (glutInitWindowSize / glfwCreateWindow)
+    const [w, h] = (viewHost.querySelector("canvas")?.dataset.programSize ?? "").split("x").map(Number);
+    const size: [number, number] | undefined = w > 0 && h > 0 ? [w, h] : undefined;
+    const win = window.open("", "oglide-goruntu", popupFeatures(window.screen.availWidth, window.screen.availHeight, size));
     if (!win) {
       notify({
         kind: "info",
@@ -657,6 +658,7 @@ function IdeApp({ token, deps: injected, mode = "local", canvasHost, downloads, 
                 aria-label={viewer ? "Görüntüyü sekmeye geri al" : "Ayrı pencerede aç"}
                 title={viewer ? "Görüntüyü sekmeye geri al" : "Ayrı pencerede aç"}
                 aria-pressed={!!viewer}
+                data-tour="viewer"
                 className="my-1 ml-auto flex cursor-pointer items-center gap-1.5 rounded px-2 text-fg-muted hover:bg-surface-2 hover:text-fg aria-pressed:bg-surface-2 aria-pressed:text-fg"
               >
                 <Icon name={viewer ? "dockBack" : "popout"} />
@@ -690,7 +692,7 @@ function IdeApp({ token, deps: injected, mode = "local", canvasHost, downloads, 
               <div
                 ref={mountPanelSlot}
                 data-testid="view-slot"
-                className={`flex min-h-0 flex-1 items-center justify-center bg-stage ${web ? "p-2" : ""}`}
+                className="flex min-h-0 min-w-0 flex-1 items-center justify-center bg-stage"
                 hidden={!!viewer}
               />
             </div>

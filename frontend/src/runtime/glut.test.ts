@@ -90,6 +90,17 @@ describe("Glut", () => {
     expect(fns.get(1)).toHaveBeenCalledTimes(2);
   });
 
+  it("expose (görüntü taşındı/yeniden göründü) display'i yeniden çağırır; ard arda gelenler tek çizim", () => {
+    const { glut, api, fn, fns, runFrames } = setup();
+    api.glutDisplayFunc(fn(1));
+    expect(() => api.glutMainLoop()).toThrow(MainLoopStarted);
+    runFrames();
+    glut.input({ type: "expose" });
+    glut.input({ type: "expose" });
+    runFrames();
+    expect(fns.get(1)).toHaveBeenCalledTimes(2);
+  });
+
   it("glutTimerFunc değeri ile süre sonunda çağırır", () => {
     const { api, fn, fns } = setup();
     expect(() => api.glutMainLoop()).toThrow(MainLoopStarted);

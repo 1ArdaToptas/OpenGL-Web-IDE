@@ -48,11 +48,19 @@ export function syncTheme(from: Document, to: Document): void {
   if (a.dataset.theme) b.dataset.theme = a.dataset.theme;
 }
 
-/** Ayrı pencere boyutu: görüntünün en-boy oranına yakın, ekrana sığan. */
-export function popupFeatures(screenW: number, screenH: number, aspect = 4 / 3): string {
-  const header = 40;
-  const w = Math.max(320, Math.min(960, screenW - 80));
-  const h = Math.max(240, Math.min(Math.round(w / aspect) + header, screenH - 80));
+/** Ayrı pencere başlık çubuğu (h-10 + 1 px alt kenarlık) ve tuval kenarlığı (1 px × 2). */
+export const VIEWER_HEADER = 41;
+const CANVAS_BORDER = 2;
+
+/**
+ * Ayrı pencere boyutu: programın pencere boyutu (bilinmiyorsa 640×480) + başlık çubuğu. Ekrana sığmazsa en-boy
+ * oranı korunarak küçültülür. width/height açılır pencerenin içerik alanıdır.
+ */
+export function popupFeatures(screenW: number, screenH: number, size: [number, number] = [640, 480]): string {
+  const [pw, ph] = size;
+  const k = Math.min(1, (screenW - 80) / (pw + CANVAS_BORDER), (screenH - 80 - VIEWER_HEADER) / (ph + CANVAS_BORDER));
+  const w = Math.max(320, Math.round((pw + CANVAS_BORDER) * k));
+  const h = Math.max(240, Math.round((ph + CANVAS_BORDER) * k) + VIEWER_HEADER);
   const left = Math.max(0, Math.round((screenW - w) / 2));
   const top = Math.max(0, Math.round((screenH - h) / 2));
   return `popup=yes,width=${w},height=${h},left=${left},top=${top}`;

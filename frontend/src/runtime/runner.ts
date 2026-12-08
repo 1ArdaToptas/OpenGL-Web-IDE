@@ -31,6 +31,7 @@ interface Options {
 type WorkerMessage =
   | { type: "stdout" | "stderr" | "title"; text: string }
   | { type: "size"; width: number; height: number }
+  | { type: "clear"; rgb: [number, number, number] }
   | { type: "exit"; code: number; reason: "exit" | "error" }
   | { type: "error"; message: string }
   | { type: "truncated" };
@@ -94,7 +95,15 @@ export class ProgramRunner {
     else if (m.type === "truncated") this.truncated = true; // Worker sınırı uyguladı; sonrası gelmez
     else if (m.type === "size") {
       this.size = [m.width, m.height];
+      this.o.canvas.dataset.programSize = `${m.width}x${m.height}`; // ayrı pencere bu boyutta açılır
+      // OpenGL'in varsayılan temizleme rengi siyah; program glClearColor çağırırsa "clear" ile değişir
+      const parent = this.o.canvas.parentElement;
+      if (parent?.style && !parent.style.backgroundColor) parent.style.backgroundColor = "rgb(0,0,0)";
       this.fit();
+    } else if (m.type === "clear") {
+      // Tuvalin çevresi programın arka plan rengiyle dolsun (pencere gibi görünür; tema rengi araya girmez)
+      const parent = this.o.canvas.parentElement;
+      if (parent?.style) parent.style.backgroundColor = `rgb(${m.rgb.join(",")})`;
     }
     else if (m.type === "exit") this.finish(m.code, m.reason);
     else if (m.type === "error") {
@@ -122,6 +131,11 @@ export class ProgramRunner {
    * Aktarılmış tuvalin width/height özniteliği değiştirilemez; görüntü sayfada eski boyuta gerilirdi. Tuvali program
    * penceresinin boyutunda gösterir; panel küçükse iki boyutu birlikte küçültür (ezilmez), hiç büyütmez.
    */
+  /** Tuval görünürse programa "yeniden çiz" bildirir: taşıma/gizleme sonrası tarayıcı son kareyi atmış olabilir. */
+  private expose() {
+    if (this.o.canvas.clientWidth > 0 && this.o.canvas.clientHeight > 0) this.send({ type: "expose" });
+  }
+
   private fit() {
     const st = this.o.canvas.style;
     if (!st) return;
@@ -177,12 +191,18 @@ export class ProgramRunner {
     // Panel boyutu değişince (bölücü, pencere) tuvali yeniden sığdır
     const parent = this.o.canvas.parentElement;
     if (parent && typeof ResizeObserver !== "undefined") {
-      this.resizeObserver = new ResizeObserver(() => this.fit());
+      this.resizeObserver = new ResizeObserver(() => {
+        this.fit();
+        this.expose();
+      });
       this.resizeObserver.observe(parent);
     }
     // Görüntü başka pencereye taşınınca o belgenin boyut değişimi buradaki gözlemciye ulaşmayabilir: açık sinyal
     if (parent) {
-      const refit = () => this.fit();
+      const refit = () => {
+        this.fit();
+        this.expose();
+      };
       parent.addEventListener(REFIT_EVENT, refit);
       this.parentListener = [parent, refit];
     }

@@ -1,4 +1,4 @@
-// Tanıtım turu: 5 kısa adım. Hedefler data-tour="…" öznitelikli öğelerdir (bulunamazsa balon ortada gösterilir).
+// Tanıtım turu: 6 kısa adım. Hedefler data-tour="…" öznitelikli öğelerdir (bulunamazsa balon ortada gösterilir).
 
 export interface TourStep {
   title: string;
@@ -31,6 +31,11 @@ export function TOUR_STEPS(web: boolean): TourStep[] {
       title: "Çıktı ve hatalar",
       text: "Çizim Görüntü sekmesinde çıkar. Derleme hataları Sorunlar'da \"Satır N\" etiketiyle ve Türkçe açıklamayla listelenir; editörde o satır vurgulanır.",
       targets: ["output"],
+    },
+    {
+      title: "Ayrı pencere",
+      text: "Bu düğme görüntüyü programın kendi pencere boyutunda ayrı bir pencerede açar; orada büyütüp tam ekran yapabilirsin. Pencereyi kapatınca program durmaz, görüntü Görüntü sekmesine döner.",
+      targets: ["viewer"],
     },
     {
       title: "Arayüz",

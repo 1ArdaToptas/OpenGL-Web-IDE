@@ -451,6 +451,8 @@ test("yeni sürüm yayınlanınca önbellekteki eski sürüm dosyaları silinir,
 });
 
 test("glLineStipple ve glShadeModel(GL_FLAT): masaüstü GPU ile aynı sonuç", async ({ page }) => {
+  // İnce çizgiler ölçülür: tuval 1:1 gösterilsin (küçültmede 1–2 px çizgi komşu piksellerle karışır)
+  await page.setViewportSize({ width: 1400, height: 1800 });
   await openWeb(page);
   await createProject(page, uniqueName("desen"), "Çizgi deseni ve düz gölgeleme (statik)");
   await button(page, "Çalıştır").click();
@@ -622,6 +624,8 @@ test("ışık ve malzeme örneği: masaüstü GPU referansıyla aynı renkler", 
 });
 
 test("display list + kırpma düzlemi + çokgen deseni + kenar bayrağı", async ({ page }) => {
+  // İnce çizgiler ölçülür: tuval 1:1 gösterilsin (küçültmede 1–2 px çizgi komşu piksellerle karışır)
+  await page.setViewportSize({ width: 1400, height: 1800 });
   await openWeb(page);
   await createProject(page, uniqueName("liste"), "Display list, kırpma ve desen (statik)");
   await button(page, "Çalıştır").click();
