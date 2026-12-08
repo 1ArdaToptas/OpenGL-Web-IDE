@@ -7,6 +7,19 @@ const PATHS = {
   stop: "M3.5 3.5h9v9h-9z",
   close: "M4 4l8 8 M12 4l-8 8",
   plus: "M8 3v10 M3 8h10",
+  // Bildirimler
+  check: "M3 8.5l3 3 7-7",
+  info: "M8 1.5a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13z M8 7v4.5 M8 4.5v.5",
+  warning: "M8 1.8l6.5 12H1.5z M8 6v4 M8 12v.3",
+  error: "M8 1.5a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13z M5.5 5.5l5 5 M10.5 5.5l-5 5",
+  // Görüntü penceresi
+  popout: "M9 2.5h4.5V7 M13.5 2.5 8 8 M11.5 9.5v4h-9v-9h4",
+  dock: "M2.5 2.5h11v11h-11z M2.5 9.5h11",
+  fullscreen: "M2.5 6V2.5H6 M10 2.5h3.5V6 M13.5 10v3.5H10 M6 13.5H2.5V10",
+  maximize: "M2.5 2.5h11v11h-11z M2.5 5h11",
+  minimize: "M3.5 12h9",
+  dockBack: "M13.5 2.5H7 M13.5 2.5V9 M13.5 2.5 7 9 M4.5 6.5h-2v7h7v-2",
+  restore: "M4.5 4.5h9v9h-9z M2.5 11.5v-9h9",
 } as const;
 
 export type IconName = keyof typeof PATHS;

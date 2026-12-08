@@ -2,6 +2,9 @@
 // Program sonsuz döngüye girse bile Durdur/zaman aşımı worker.terminate() ile anında çalışır; sayfa donmaz.
 import type { InputEvent } from "./glut";
 
+/** Bu olay tuvalin kabına gönderilince tuval yeniden sığdırılır (görüntü ayrı pencereye taşınınca). */
+export const REFIT_EVENT = "oglide-refit";
+
 export interface RunResult {
   code: number;
   reason: "exit" | "timeout" | "killed" | "error";
@@ -49,6 +52,7 @@ export class ProgramRunner {
   private lastMouse: [number, number] = [0, 0];
   private listeners: [string, EventListener][] = [];
   private resizeObserver: ResizeObserver | null = null;
+  private parentListener: [HTMLElement, EventListener] | null = null;
   private readonly encoder = new TextEncoder();
 
   constructor(private o: Options) {
@@ -124,7 +128,9 @@ export class ProgramRunner {
     const [w, h] = this.size;
     const parent = this.o.canvas.parentElement;
     const border = 2; // 1 px kenarlık × 2
-    const scale = parent ? Math.min(1, (parent.clientWidth - border) / w, (parent.clientHeight - border) / h) : 1;
+    // Panelde doğal boyutun üstüne çıkılmaz; ayrı pencerede (data-grow) en-boy oranı korunarak büyütülür
+    const cap = parent?.dataset?.grow === "1" ? Infinity : 1;
+    const scale = parent ? Math.min(cap, (parent.clientWidth - border) / w, (parent.clientHeight - border) / h) : 1;
     const k = scale > 0 ? scale : 1;
     Object.assign(st, {
       boxSizing: "content-box",
@@ -139,6 +145,8 @@ export class ProgramRunner {
     if (this.finished) return;
     this.finished = true;
     this.resizeObserver?.disconnect();
+    if (this.parentListener) this.parentListener[0].removeEventListener(REFIT_EVENT, this.parentListener[1]);
+    this.parentListener = null;
     if (this.timer) clearTimeout(this.timer);
     this.worker?.terminate();
     for (const [type, fn] of this.listeners) this.o.canvas.removeEventListener(type, fn);
@@ -171,6 +179,12 @@ export class ProgramRunner {
     if (parent && typeof ResizeObserver !== "undefined") {
       this.resizeObserver = new ResizeObserver(() => this.fit());
       this.resizeObserver.observe(parent);
+    }
+    // Görüntü başka pencereye taşınınca o belgenin boyut değişimi buradaki gözlemciye ulaşmayabilir: açık sinyal
+    if (parent) {
+      const refit = () => this.fit();
+      parent.addEventListener(REFIT_EVENT, refit);
+      this.parentListener = [parent, refit];
     }
     const on = (type: string, fn: (e: Event) => void) => {
       this.o.canvas.addEventListener(type, fn);

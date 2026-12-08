@@ -200,29 +200,65 @@ describe("App", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("İzinli olmayan uzantı");
   });
 
-  it("onaylanırsa dosyayı siler ve sekmesini kapatır", async () => {
+  it("dosya silmeden önce uygulama içi onay ister: Vazgeç silmez, onaylanırsa siler ve sekmesini kapatır", async () => {
     const deps = makeDeps();
     await openProject(deps);
-    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+    const native = vi.spyOn(window, "confirm");
     await userEvent.click(screen.getByRole("button", { name: "Sil main.c" }));
+    const dlg = screen.getByRole("alertdialog", { name: "Dosyayı silmek istiyor musun?" });
+    expect(dlg).toHaveTextContent("src/main.c");
+    expect(dlg).toHaveTextContent("geri alınamaz");
+    await userEvent.click(within(dlg).getByRole("button", { name: "Vazgeç" }));
     expect(deps.api.deleteFile).not.toHaveBeenCalled();
     (deps.api.tree as ReturnType<typeof vi.fn>).mockResolvedValue([{ path: "src", type: "dir" }]);
     await userEvent.click(screen.getByRole("button", { name: "Sil main.c" }));
+    await userEvent.click(screen.getByRole("button", { name: "Dosyayı sil" }));
     await waitFor(() => expect(deps.api.deleteFile).toHaveBeenCalledWith("ucgen", "src/main.c"));
     await waitFor(() => expect(screen.queryByLabelText("editör src/main.c")).not.toBeInTheDocument());
-    confirm.mockRestore();
+    expect(await screen.findByText("Dosya silindi")).toBeInTheDocument();
+    expect(native).not.toHaveBeenCalled(); // tarayıcının kendi penceresi kullanılmaz
+    native.mockRestore();
   });
 
-  it("onaylanırsa projeyi siler ve seçimi temizler", async () => {
+  it("projeyi silmeden önce sorar; onaylanırsa siler ve seçimi temizler", async () => {
     const deps = makeDeps();
     await openProject(deps);
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     (deps.api.listProjects as ReturnType<typeof vi.fn>).mockResolvedValue([]);
     await userEvent.click(screen.getByRole("button", { name: "Projeyi sil" }));
+    const dlg = screen.getByRole("alertdialog", { name: "Projeyi silmek istiyor musun?" });
+    expect(dlg).toHaveTextContent('"ucgen" projesi ve içindeki tüm dosyalar silinecek. Bu işlem geri alınamaz.');
+    expect(within(dlg).getByRole("button", { name: "Vazgeç" })).toHaveFocus();
+    await userEvent.keyboard("{Enter}"); // odak Vazgeç'te: Enter silmez
+    expect(deps.api.deleteProject).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Projeyi sil" }));
+    await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Projeyi sil" }));
     await waitFor(() => expect(deps.api.deleteProject).toHaveBeenCalledWith("ucgen"));
     await waitFor(() => expect(screen.getByLabelText("Proje")).toHaveValue(""));
-    expect(confirm.mock.calls[0][0]).toContain("ucgen");
-    confirm.mockRestore();
+  });
+
+  it("kaydedilmemiş sekme kapatılırken uyarır; Vazgeç sekmeyi ve değişikliği korur", async () => {
+    const deps = makeDeps();
+    await openProject(deps);
+    await userEvent.type(screen.getByLabelText("editör src/main.c"), "X");
+    await userEvent.click(screen.getByRole("button", { name: "Kapat main.c" }));
+    const dlg = screen.getByRole("alertdialog", { name: "Kaydedilmemiş değişiklikler var" });
+    expect(dlg).toHaveTextContent("src/main.c kaydedilmedi");
+    await userEvent.keyboard("{Escape}");
+    expect(screen.getByLabelText("editör src/main.c")).toHaveValue("int main(void){}X");
+    await userEvent.click(screen.getByRole("button", { name: "Kapat main.c" }));
+    await userEvent.click(screen.getByRole("button", { name: "Kaydetmeden devam et" }));
+    await waitFor(() => expect(screen.queryByLabelText("editör src/main.c")).not.toBeInTheDocument());
+  });
+
+  it("aynı adlı dosya oluşturulmaz; uyarı alanın altında, açılır pencere yok", async () => {
+    const deps = makeDeps();
+    await openProject(deps);
+    await userEvent.click(screen.getByRole("button", { name: "Yeni dosya" }));
+    await userEvent.clear(screen.getByLabelText("Dosya yolu"));
+    await userEvent.type(screen.getByLabelText("Dosya yolu"), "src/main.c{Enter}");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Dosya zaten mevcut: src/main.c");
+    expect(screen.getByLabelText("Dosya yolu")).toHaveAttribute("aria-invalid", "true");
+    expect(deps.api.writeFile).not.toHaveBeenCalled();
   });
 
   it("yeni proje diyaloğundan proje oluşturur ve açar", async () => {

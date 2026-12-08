@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { type Reveal, EditorPane } from "./features/editor/EditorPane";
 import { toMarkers } from "./features/editor/editorLogic";
 import { FileTree } from "./features/files/FileTree";
@@ -8,6 +9,9 @@ import { TOUR_STEPS, markTourDone, shouldAutoStart } from "./features/tour/tourS
 import { ProblemsList } from "./features/problems/ProblemsList";
 import { StreamView } from "./features/stream/StreamView";
 import { NewProjectDialog } from "./features/projects/NewProjectDialog";
+import { NotifyProvider, useNotify } from "./features/notify/NotifyProvider";
+import { ViewerWindow } from "./features/viewer/ViewerWindow";
+import { placeHost, popupFeatures } from "./features/viewer/viewerDom";
 import { type TerminalHandle, TerminalPane } from "./features/terminal/TerminalPane";
 import { exitSummary, toTerminalText } from "./features/terminal/terminalText";
 import { DownloadStatus, type ProgressStore } from "./features/toolbar/DownloadStatus";
@@ -47,6 +51,8 @@ const CONNECTION_LABEL: Record<SocketStatus, string> = {
 };
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+/** fetch ağ hatası (sunucu kapalı / bağlantı yok) TypeError olarak gelir. */
+const isNetworkError = (e: unknown) => e instanceof TypeError && !(e instanceof ApiError);
 
 function TokenHelp() {
   return (
@@ -76,21 +82,44 @@ interface AppProps {
   supportNote?: string | null;
 }
 
-export function App({ token, deps: injected, mode = "local", canvasHost, downloads, supportNote }: AppProps) {
+export function App(props: AppProps) {
+  return (
+    <NotifyProvider>
+      <IdeApp {...props} />
+    </NotifyProvider>
+  );
+}
+
+function IdeApp({ token, deps: injected, mode = "local", canvasHost, downloads, supportNote }: AppProps) {
+  const { notify, dismissKey, confirm } = useNotify();
   const web = mode === "web";
   const deps = useMemo(
     () => (web ? (injected ?? null) : token ? (injected ?? defaultDeps(token)) : null),
     [injected, token, web],
   );
-  const mountCanvasHost = useCallback((el: HTMLDivElement | null) => {
-    if (el && canvasHost && canvasHost.parentElement !== el) el.appendChild(canvasHost);
-  }, [canvasHost]);
+  // Görüntü düğümü: tarayıcı modunda programın tuvalinin kabı (main.tsx), yerel modda video akışının kabı.
+  // Bu tek düğüm ana sekmedeki Görüntü alanıyla ayrı pencere arasında taşınır (yeni render alanı açılmaz).
+  const [localHost] = useState(() => {
+    const el = document.createElement("div");
+    el.className = "h-full w-full";
+    return el;
+  });
+  const viewHost = web ? canvasHost : localHost;
+  /** null: görüntü ana sekmede. win null: açılır pencere engellendi → uygulama içi genişletilmiş panel. */
+  const [viewer, setViewer] = useState<{ win: Window | null } | null>(null);
+  const panelSlot = useRef<HTMLDivElement | null>(null);
+  const mountPanelSlot = useCallback(
+    (el: HTMLDivElement | null) => {
+      panelSlot.current = el;
+      if (el && viewHost && !viewer) placeHost(viewHost, el, false);
+    },
+    [viewHost, viewer],
+  );
   const [state, dispatch] = useReducer(ideReducer, initialState);
   const [projects, setProjects] = useState<ProjectInfo[]>([]);
   const [health, setHealth] = useState<Health | null>(null);
   const [examples, setExamples] = useState<ExampleInfo[]>([]);
   const [config, setConfig] = useState<"Debug" | "Release">("Debug");
-  const [error, setError] = useState<string | null>(null);
   const [bottom, setBottom] = useState<"terminal" | "problems" | "video">("terminal");
   const [streamEvent, setStreamEvent] = useState<StreamEvent | null>(null);
   const socket = useRef<{ send: (message: object) => boolean } | null>(null);
@@ -114,10 +143,16 @@ export function App({ token, deps: injected, mode = "local", canvasHost, downloa
   const [reveal, setReveal] = useState<Reveal | null>(null);
   // 401: token yanlış ya da servis yeniden başladı (yeni token) — tek çözüm konsoldaki yeni adresi açmak.
   const [unauthorized, setUnauthorized] = useState(false);
-  const reportError = useCallback((e: unknown) => {
-    if (e instanceof ApiError && e.status === 401) setUnauthorized(true);
-    else setError(errorText(e));
-  }, []);
+  // Başka yeri olmayan hatalar merkezi bildirime (kalıcı, tekrar edince sayaç artar). Derleme hataları Sorunlar/
+  // Terminal'de, bağlantı durumu durum çubuğunda gösterilir; onlar buraya gelmez.
+  const reportError = useCallback(
+    (e: unknown, title = "İşlem tamamlanamadı") => {
+      if (e instanceof ApiError && e.status === 401) setUnauthorized(true);
+      else if (isNetworkError(e)) notify({ kind: "error", title: "Sunucuya bağlanılamadı", detail: errorText(e) });
+      else notify({ kind: "error", title, detail: errorText(e) });
+    },
+    [notify],
+  );
   const term = useRef<TerminalHandle>(null);
   const webRef = useRef(web);
   webRef.current = web;
@@ -127,6 +162,7 @@ export function App({ token, deps: injected, mode = "local", canvasHost, downloa
   // Çalıştır = kaydet → derle → başarılıysa çalıştır. Derleme bitince (job.exited) çalıştırma tetiklenir.
   const pendingRun = useRef(false);
   const [newFile, setNewFile] = useState<string | null>(null);
+  const [newFileError, setNewFileError] = useState<string | null>(null);
 
   const api = deps?.api;
   const projectName = state.project?.name;
@@ -135,9 +171,9 @@ export function App({ token, deps: injected, mode = "local", canvasHost, downloa
 
   useEffect(() => {
     if (!api) return;
-    api.listProjects().then(setProjects, (e) => reportError(e));
-    api.health().then(setHealth, (e) => reportError(e));
-    api.examples().then(setExamples, (e) => reportError(e));
+    api.listProjects().then(setProjects, (e) => reportError(e, "Projeler yüklenemedi"));
+    api.health().then(setHealth, (e) => reportError(e, "Sunucu durumu alınamadı"));
+    api.examples().then(setExamples, (e) => reportError(e, "Örnekler yüklenemedi"));
   }, [api]);
 
   const onEvent = useCallback((e: IdeEvent) => {
@@ -165,23 +201,72 @@ export function App({ token, deps: injected, mode = "local", canvasHost, downloa
       if (e.kind === "build" && pendingRun.current) {
         pendingRun.current = false;
         const project = stateRef.current.project?.name;
-        if (e.ok && project) apiRef.current?.run(project, {}).catch(reportError);
+        if (e.ok && project) apiRef.current?.run(project, {}).catch((err) => reportError(err, "Program çalıştırılamadı"));
       }
     }
   }, [reportError]);
+
+  // Bağlantı: durum çubuğunda sürekli; koparsa ve geri gelirse tek (aynı anahtarlı) bildirim
+  const lostConnection = useRef(false);
+  const onStatus = useCallback(
+    (status: SocketStatus) => {
+      dispatch({ type: "connection", status });
+      if (status === "reconnecting" || status === "closed") {
+        if (!lostConnection.current) {
+          lostConnection.current = true;
+          notify({ kind: "warning", key: "baglanti", title: "Sunucu bağlantısı koptu", detail: "Yeniden bağlanılıyor…" });
+        }
+      } else if (status === "connected" && lostConnection.current) {
+        lostConnection.current = false;
+        notify({ kind: "success", key: "baglanti", title: "Bağlantı yeniden kuruldu" });
+      }
+    },
+    [notify],
+  );
+
+  // İnternet bağlantısı (tarayıcı modunda derleyici önbellekteyse çalışmaya devam eder)
+  useEffect(() => {
+    const off = () =>
+      notify({
+        kind: "warning",
+        key: "internet",
+        title: "İnternet bağlantısı kesildi",
+        detail: "Daha önce açılan projeler ve önbellekteki derleyici çalışmaya devam eder.",
+      });
+    const on = () => {
+      dismissKey("internet");
+      notify({ kind: "success", title: "İnternet bağlantısı geri geldi" });
+    };
+    window.addEventListener("offline", off);
+    window.addEventListener("online", on);
+    return () => {
+      window.removeEventListener("offline", off);
+      window.removeEventListener("online", on);
+    };
+  }, [notify, dismissKey]);
 
   useEffect(() => {
     if (!deps || !projectName) return;
     const sock = deps.createSocket(projectName, {
       onEvent,
-      onStatus: (status) => dispatch({ type: "connection", status }),
+      onStatus,
     });
     socket.current = sock;
     return () => {
       socket.current = null;
       sock.close();
     };
-  }, [deps, projectName, onEvent]);
+  }, [deps, projectName, onEvent, onStatus]);
+
+  // Kaydedilmemiş değişiklik varken sekme/pencere kapatılırsa tarayıcı uyarır (bu tek durumda tarayıcının kendi
+  // penceresi kaçınılmaz: sayfa kapanırken uygulama içi pencere gösterilemez).
+  const hasDirty = dirtyTabs(state).length > 0;
+  useEffect(() => {
+    if (!hasDirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [hasDirty]);
 
   const openFile = useCallback(
     async (path: string, project = stateRef.current.project?.name) => {
@@ -193,14 +278,27 @@ export function App({ token, deps: injected, mode = "local", canvasHost, downloa
         const f = await api.readFile(project, path);
         dispatch({ type: "fileOpened", path, content: f.content });
       } catch (e) {
-        reportError(e);
+        reportError(e, "Dosya açılamadı");
       }
     },
-    [api],
+    [api, reportError],
   );
 
-  async function selectProject(name: string) {
+  /** Kaydedilmemiş değişiklikler kaybolacaksa sorar; devam edilecekse true. */
+  async function confirmDiscard(action: string, paths = dirtyTabs(stateRef.current).map((t) => t.path)) {
+    if (paths.length === 0) return true;
+    return confirm({
+      key: "kaydedilmemis",
+      title: "Kaydedilmemiş değişiklikler var",
+      body: `${paths.join(", ")} kaydedilmedi. ${action} bu değişiklikler kaybolacak.`,
+      confirmLabel: "Kaydetmeden devam et",
+      danger: true,
+    });
+  }
+
+  async function selectProject(name: string, ask = true) {
     if (!api) return;
+    if (ask && name !== stateRef.current.project?.name && !(await confirmDiscard("Başka projeye geçince"))) return;
     const info = projects.find((p) => p.name === name) ?? (await api.listProjects()).find((p) => p.name === name);
     if (!info) return;
     try {
@@ -209,7 +307,7 @@ export function App({ token, deps: injected, mode = "local", canvasHost, downloa
       const first = tree.find((t) => t.type === "file" && t.path.startsWith("src/"));
       if (first) await openFile(first.path, name);
     } catch (e) {
-      reportError(e);
+      reportError(e, "Proje açılamadı");
     }
   }
 
@@ -220,12 +318,11 @@ export function App({ token, deps: injected, mode = "local", canvasHost, downloa
     dispatch({ type: "fileSaved", path, content: tab.content });
   }
 
-  async function guarded(action: () => Promise<unknown>) {
-    setError(null);
+  async function guarded(action: () => Promise<unknown>, title?: string) {
     try {
       await action();
     } catch (e) {
-      reportError(e);
+      reportError(e, title);
     }
   }
 
@@ -233,7 +330,7 @@ export function App({ token, deps: injected, mode = "local", canvasHost, downloa
     guarded(async () => {
       for (const tab of dirtyTabs(stateRef.current)) await save(tab.path);
       await api!.build(projectName!, { config });
-    });
+    }, "Derleme başlatılamadı");
   const run = () =>
     guarded(async () => {
       for (const tab of dirtyTabs(stateRef.current)) await save(tab.path);
@@ -244,46 +341,120 @@ export function App({ token, deps: injected, mode = "local", canvasHost, downloa
         pendingRun.current = false;
         throw e;
       }
-    });
-  const stop = () => guarded(() => api!.stop(stateRef.current.job!.id));
+    }, "Program çalıştırılamadı");
+  const stop = () => guarded(() => api!.stop(stateRef.current.job!.id), "Program durdurulamadı");
 
   async function createProject(name: string, profile: Profile, example?: string) {
+    // Ad çakışması vb. hatalar diyaloğun içinde gösterilir (NewProjectDialog)
+    if (!(await confirmDiscard("Yeni proje açılınca"))) {
+      throw new Error("Vazgeçildi: önce açık dosyaları kaydedin ya da değişiklikleri bırakmayı onaylayın.");
+    }
     await api!.createProject(name, profile, example);
     setProjects(await api!.listProjects());
     setShowNew(false);
-    await selectProject(name);
+    await selectProject(name, false);
+    notify({ kind: "success", title: "Proje oluşturuldu", detail: name });
   }
 
   async function reloadTree() {
     dispatch({ type: "treeLoaded", tree: await api!.tree(projectName!) });
   }
 
-  const createFile = (path: string) =>
-    guarded(async () => {
-      if (stateRef.current.tree.some((e) => e.path === path)) throw new Error(`Dosya zaten var: ${path}`);
+  // Hata, yazılan alanın hemen altında gösterilir (açılır pencere değil)
+  async function createFile(path: string) {
+    if (stateRef.current.tree.some((e) => e.path === path)) {
+      setNewFileError(`Dosya zaten mevcut: ${path}. Başka bir ad seçin.`);
+      return;
+    }
+    try {
       await api!.writeFile(projectName!, path, "");
-      setNewFile(null);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) return setUnauthorized(true);
+      setNewFileError(isNetworkError(e) ? "Sunucuya bağlanılamadı." : errorText(e));
+      return;
+    }
+    setNewFile(null);
+    setNewFileError(null);
+    notify({ kind: "success", title: "Dosya oluşturuldu", detail: path });
+    await guarded(async () => {
       await reloadTree();
       await openFile(path);
     });
+  }
 
-  const deleteFile = (path: string) => {
-    if (!window.confirm(`"${path}" silinsin mi? Bu işlem geri alınamaz.`)) return;
-    return guarded(async () => {
+  async function deleteFile(path: string) {
+    const ok = await confirm({
+      key: `dosya-sil:${path}`,
+      title: "Dosyayı silmek istiyor musun?",
+      body: `"${path}" kalıcı olarak silinecek. Bu işlem geri alınamaz.`,
+      confirmLabel: "Dosyayı sil",
+      danger: true,
+    });
+    if (!ok) return;
+    await guarded(async () => {
       await api!.deleteFile(projectName!, path);
       dispatch({ type: "tabClosed", path });
       await reloadTree();
-    });
-  };
+      notify({ kind: "success", title: "Dosya silindi", detail: path });
+    }, "Dosya silinemedi");
+  }
 
-  const deleteProject = () => {
-    if (!window.confirm(`"${projectName}" projesi ve tüm dosyaları kalıcı olarak silinsin mi?`)) return;
-    return guarded(async () => {
-      await api!.deleteProject(projectName!);
+  async function deleteProject() {
+    const name = projectName!;
+    const ok = await confirm({
+      key: `proje-sil:${name}`,
+      title: "Projeyi silmek istiyor musun?",
+      body: `"${name}" projesi ve içindeki tüm dosyalar silinecek. Bu işlem geri alınamaz.`,
+      confirmLabel: "Projeyi sil",
+      danger: true,
+    });
+    if (!ok) return;
+    await guarded(async () => {
+      await api!.deleteProject(name);
       dispatch({ type: "projectClosed" });
       setProjects(await api!.listProjects());
-    });
-  };
+      notify({ kind: "success", title: "Proje silindi", detail: name });
+    }, "Proje silinemedi");
+  }
+
+  async function closeTab(path: string) {
+    if (!(await confirmDiscard("Sekme kapanınca", dirtyTabs(stateRef.current).some((t) => t.path === path) ? [path] : []))) return;
+    dispatch({ type: "tabClosed", path });
+  }
+
+  async function saveWithFeedback(path: string) {
+    try {
+      await save(path);
+      notify({ kind: "success", key: "kaydet", title: "Kaydedildi", detail: path });
+    } catch (e) {
+      reportError(e, "Dosya kaydedilemedi");
+    }
+  }
+
+  function openViewer() {
+    if (!viewHost) return;
+    if (viewer) {
+      viewer.win?.focus();
+      return;
+    }
+    const canvas = viewHost.querySelector("canvas");
+    const aspect = canvas && canvas.clientHeight > 0 ? canvas.clientWidth / canvas.clientHeight : 4 / 3;
+    const win = window.open("", "oglide-goruntu", popupFeatures(window.screen.availWidth, window.screen.availHeight, aspect));
+    if (!win) {
+      notify({
+        kind: "info",
+        title: "Açılır pencere engellendi",
+        detail: "Görüntü uygulama içinde genişletildi. Ayrı pencere için tarayıcıda bu siteye açılır pencere izni verin.",
+      });
+    }
+    setViewer({ win });
+  }
+
+  const dockViewer = useCallback((focusMain: boolean) => {
+    setViewer(null);
+    setBottom("video");
+    if (focusMain) window.focus();
+  }, []);
 
   function gotoProblem(file: string, line: number, col: number) {
     openFile(file).then(() => setReveal({ path: file, line, col, seq: Date.now() }));
@@ -306,7 +477,7 @@ export function App({ token, deps: injected, mode = "local", canvasHost, downloa
         config={config}
         onSelectProject={selectProject}
         onNewProject={() => setShowNew(true)}
-        onDeleteProject={deleteProject}
+        onDeleteProject={() => void deleteProject()}
         onConfig={setConfig}
         onBuild={build}
         onRun={run}
@@ -324,14 +495,6 @@ export function App({ token, deps: injected, mode = "local", canvasHost, downloa
       {missing.length > 0 && (
         <div role="alert" className="border-b border-border bg-warning/15 px-3 py-1.5 text-warning">
           Derleme araçları eksik: {missing.join(", ")}. MSYS2 UCRT64 paketlerini kurun (docs/REQUIREMENTS.md TR-01).
-        </div>
-      )}
-      {error && (
-        <div role="alert" className="flex items-center border-b border-border bg-danger/15 px-3 py-1.5 text-danger">
-          <span className="flex-1">{error}</span>
-          <button type="button" aria-label="Hatayı kapat" onClick={() => setError(null)} className="cursor-pointer p-1">
-            <Icon name="close" />
-          </button>
         </div>
       )}
 
@@ -356,7 +519,7 @@ export function App({ token, deps: injected, mode = "local", canvasHost, downloa
               className="border-b border-border p-2"
               onSubmit={(e) => {
                 e.preventDefault();
-                createFile(newFile.trim());
+                void createFile(newFile.trim());
               }}
             >
               <input
@@ -364,10 +527,24 @@ export function App({ token, deps: injected, mode = "local", canvasHost, downloa
                 aria-label="Dosya yolu"
                 aria-describedby="nf-help"
                 value={newFile}
-                onChange={(e) => setNewFile(e.target.value)}
-                onKeyDown={(e) => e.key === "Escape" && setNewFile(null)}
+                onChange={(e) => {
+                  setNewFile(e.target.value);
+                  setNewFileError(null);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") {
+                    setNewFile(null);
+                    setNewFileError(null);
+                  }
+                }}
+                aria-invalid={newFileError ? true : undefined}
                 className="h-7 w-full rounded border border-border bg-bg px-2 font-mono text-[12px]"
               />
+              {newFileError && (
+                <p role="alert" className="mt-1 text-[12px] text-danger">
+                  {newFileError}
+                </p>
+              )}
               <p id="nf-help" className="mt-1 text-[11px] text-fg-muted">
                 src/… veya shaders/… · Enter oluşturur, Esc vazgeçer
               </p>
@@ -379,7 +556,7 @@ export function App({ token, deps: injected, mode = "local", canvasHost, downloa
               active={state.active}
               dirty={dirty}
               onOpen={(p) => openFile(p)}
-              onDelete={deleteFile}
+              onDelete={(p) => void deleteFile(p)}
             />
           </div>
         </aside>
@@ -408,7 +585,7 @@ export function App({ token, deps: injected, mode = "local", canvasHost, downloa
                   <button
                     type="button"
                     aria-label={`Kapat ${name}`}
-                    onClick={() => dispatch({ type: "tabClosed", path: t.path })}
+                    onClick={() => void closeTab(t.path)}
                     className="mr-1 cursor-pointer rounded p-1 hover:bg-surface-2"
                   >
                     <Icon name="close" />
@@ -430,7 +607,7 @@ export function App({ token, deps: injected, mode = "local", canvasHost, downloa
                 projectFiles={state.tree.filter((e) => e.type === "file").map((e) => e.path)}
                 reveal={reveal}
                 onChange={(content) => dispatch({ type: "contentChanged", path: activeTab.path, content })}
-                onSave={() => guarded(() => save(activeTab.path))}
+                onSave={() => void saveWithFeedback(activeTab.path)}
               />
             ) : (
               <p className="p-4 text-fg-muted">{state.project ? "Soldan bir dosya açın." : "Bir proje seçin veya yeni proje oluşturun."}</p>
@@ -452,7 +629,8 @@ export function App({ token, deps: injected, mode = "local", canvasHost, downloa
             style={{ flexGrow: 100 - split }}
             data-testid="output-area"
           >
-            <div role="tablist" aria-label="Alt panel" data-tour="output" className="flex h-8 shrink-0 gap-1 bg-surface px-2">
+            <div className="flex h-8 shrink-0 items-stretch bg-surface px-2">
+            <div role="tablist" aria-label="Alt panel" data-tour="output" className="flex gap-1">
               {(
                 [
                   ["terminal", "Terminal"],
@@ -472,39 +650,66 @@ export function App({ token, deps: injected, mode = "local", canvasHost, downloa
                 </button>
               ))}
             </div>
+            {viewHost && (
+              <button
+                type="button"
+                onClick={() => (viewer ? dockViewer(true) : openViewer())}
+                aria-label={viewer ? "Görüntüyü sekmeye geri al" : "Ayrı pencerede aç"}
+                title={viewer ? "Görüntüyü sekmeye geri al" : "Ayrı pencerede aç"}
+                aria-pressed={!!viewer}
+                className="my-1 ml-auto flex cursor-pointer items-center gap-1.5 rounded px-2 text-fg-muted hover:bg-surface-2 hover:text-fg aria-pressed:bg-surface-2 aria-pressed:text-fg"
+              >
+                <Icon name={viewer ? "dockBack" : "popout"} />
+                <span className="hidden text-[12px] md:inline">{viewer ? "Sekmeye al" : "Ayrı pencere"}</span>
+              </button>
+            )}
+            </div>
             <div className="min-h-0 flex-1" hidden={bottom !== "terminal"}>
               <TerminalPane ref={term} theme={theme} />
             </div>
             <div className="min-h-0 flex-1 overflow-auto" hidden={bottom !== "problems"}>
               <ProblemsList items={state.diagnostics} onGoto={gotoProblem} web={web} />
             </div>
-            {web && (
-              // Canvas alanı hep bağlı kalır (gizlenir): çalışan programın canvas'ı sekme değişince kaybolmaz.
+            {/* Görüntü alanı hep bağlı kalır (gizlenir): çalışan programın tuvali sekme değişince kaybolmaz */}
+            <div className="flex min-h-0 flex-1 flex-col" hidden={bottom !== "video"}>
+              {viewer && (
+                <div className="flex flex-1 flex-col items-center justify-center gap-2 bg-stage p-4 text-center text-fg-muted">
+                  <p>Görüntü {viewer.win ? "ayrı pencerede" : "genişletilmiş panelde"} gösteriliyor; program çalışmaya devam ediyor.</p>
+                  <div className="flex gap-2">
+                    {viewer.win && (
+                      <button type="button" onClick={() => viewer.win?.focus()} className="h-8 cursor-pointer rounded border border-border px-3 text-fg hover:bg-surface-2">
+                        Pencereyi öne getir
+                      </button>
+                    )}
+                    <button type="button" onClick={() => dockViewer(true)} className="h-8 cursor-pointer rounded border border-border px-3 text-fg hover:bg-surface-2">
+                      Sekmeye geri al
+                    </button>
+                  </div>
+                </div>
+              )}
               <div
-                ref={mountCanvasHost}
-                className="flex min-h-0 flex-1 items-center justify-center bg-stage p-2"
-                hidden={bottom !== "video"}
+                ref={mountPanelSlot}
+                data-testid="view-slot"
+                className={`flex min-h-0 flex-1 items-center justify-center bg-stage ${web ? "p-2" : ""}`}
+                hidden={!!viewer}
               />
-            )}
-            {!web && bottom === "video" && (
-              <div className="min-h-0 flex-1">
-                {health?.stream && !health.stream.available ? (
-                  <p className="p-3 text-warning">{health.stream.reason}</p>
-                ) : state.job?.kind === "run" ? (
-                  <StreamView key={state.job.id} send={sendSignal} event={streamEvent} />
-                ) : (
-                  <p className="p-3 text-fg-muted">
-                    Program çalışırken görüntüsü burada gösterilir; tıklama ve tuşlar programa iletilir. Çalıştır'a basın.
-                  </p>
-                )}
-              </div>
-            )}
+            </div>
           </section>
         </main>
       </div>
 
       <footer className="flex h-6 shrink-0 items-center gap-4 border-t border-border bg-surface px-3 text-[12px] text-fg-muted">
-        <span>{state.project ? CONNECTION_LABEL[state.connection] : "Proje seçilmedi"}</span>
+        <span
+          className={
+            !state.project || state.connection === "connected"
+              ? undefined
+              : state.connection === "connecting" || state.connection === "reconnecting"
+                ? "text-warning"
+                : "text-danger"
+          }
+        >
+          {state.project ? CONNECTION_LABEL[state.connection] : "Proje seçilmedi"}
+        </span>
         {web && <span className="text-info">Tarayıcı modu — kod bu bilgisayarda, tarayıcıda çalışır</span>}
         {downloads && <DownloadStatus store={downloads} />}
         {health?.toolchain.ok && <span>{health.toolchain.versions.gcc ?? health.toolchain.versions.clang ?? "gcc"}</span>}
@@ -521,6 +726,30 @@ export function App({ token, deps: injected, mode = "local", canvasHost, downloa
         />
       )}
       {showNew && <NewProjectDialog examples={examples} onCreate={createProject} onClose={() => setShowNew(false)} />}
+      {!web &&
+        (bottom === "video" || viewer) &&
+        createPortal(
+          health?.stream && !health.stream.available ? (
+            <p className="p-3 text-warning">{health.stream.reason}</p>
+          ) : state.job?.kind === "run" ? (
+            <StreamView key={state.job.id} send={sendSignal} event={streamEvent} />
+          ) : (
+            <p className="p-3 text-fg-muted">
+              Program çalışırken görüntüsü burada gösterilir; tıklama ve tuşlar programa iletilir. Çalıştır'a basın.
+            </p>
+          ),
+          localHost,
+        )}
+      {viewer && viewHost && (
+        <ViewerWindow
+          win={viewer.win}
+          host={viewHost}
+          home={() => panelSlot.current}
+          title={`Görüntü — ${state.project?.name ?? "proje yok"} · OpenGL Web IDE`}
+          theme={theme}
+          onDock={dockViewer}
+        />
+      )}
     </div>
   );
 }

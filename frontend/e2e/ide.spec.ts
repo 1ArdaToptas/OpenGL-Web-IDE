@@ -179,9 +179,12 @@ test("dosya oluştur ve sil", async ({ page }) => {
   await expect(treeFile(page, "yardimci.h")).toBeVisible();
   await expect(page.getByRole("button", { name: "Kapat yardimci.h" })).toBeVisible();
 
-  page.once("dialog", (d) => d.accept());
+  page.on("dialog", (d) => { throw new Error(`yerel iletişim kutusu açıldı: ${d.message()}`); });
   await treeFile(page, "yardimci.h").hover();
   await page.getByRole("button", { name: "Sil yardimci.h" }).click();
+  const onay = page.getByRole("alertdialog", { name: "Dosyayı silmek istiyor musun?" });
+  await onay.getByRole("button", { name: "Dosyayı sil" }).click();
+  await expect(onay).toBeHidden();
   await expect(treeFile(page, "yardimci.h")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Kapat yardimci.h" })).toHaveCount(0);
 });
