@@ -25,10 +25,10 @@
 </p>
 
 <p align="center">
-  <a href="https://1ardatoptas.github.io/OpenGL-Web-IDE/"><strong>Uygulamayı aç</strong></a> ·
-  <a href="#hızlı-başlangıç">Hızlı başlangıç</a> ·
-  <a href="#desteklenen-kütüphaneler">Desteklenen komutlar</a> ·
-  <a href="https://github.com/1ArdaToptas/OpenGL-Web-IDE/issues">Hata bildir</a>
+  🌐 <a href="https://1ardatoptas.github.io/OpenGL-Web-IDE/"><strong>Uygulamayı aç</strong></a> ·
+  🚀 <a href="#-hızlı-başlangıç">Hızlı başlangıç</a> ·
+  📚 <a href="#-desteklenen-kütüphaneler">Desteklenen komutlar</a> ·
+  🐞 <a href="https://github.com/1ArdaToptas/OpenGL-Web-IDE/issues">Hata bildir</a>
 </p>
 
 <p align="center">
@@ -37,26 +37,26 @@
 
 ---
 
-## Neden OpenGL Web IDE?
+## 💡 Neden OpenGL Web IDE?
 
 OpenGL dersine başlayan herkes aynı duvara çarpar: derleyici kurulumu, kütüphane yolları, bağlayıcı hataları… Daha ilk üçgen çizilmeden saatler gider. OpenGL Web IDE bu adımı ortadan kaldırır.
 
-- **Kurulum yok.** Linke tıkla, kodu yaz, **Çalıştır**'a bas. Derleyici (Clang, WebAssembly'ye derlenmiş) tarayıcının içinde çalışır; sunucuya kod gönderilmez.
-- **Gerçek C/C++, gerçek OpenGL kodu.** Ders kitabındaki `glBegin`/`glEnd`, `glutMainLoop`, shader'lı GLFW programları olduğu gibi derlenir. Tarayıcıdaki çıktı, aynı programın gerçek OpenGL ile çizdiği görüntüyle otomatik testlerde karşılaştırılır.
-- **Hatalar Türkçe.** `undefined reference`, `expected ';'` gibi derleyici iletileri sade Türkçeye çevrilir, nasıl düzeltileceği yazılır ve hatalı satır editörde işaretlenir.
-- **Öğreterek öğretir.** Nokta-çizgiden ışığa, dokudan ekrana yazıya kadar Türkçe açıklamalı, tek tıkla açılan hazır örnekler.
-- **İnternet olmadan da çalışır.** İlk derlemeden sonra her şey önbellekte; projeler tarayıcında saklanır.
-- **İstersen yerel GPU'nla.** Windows'ta yerel modla aynı arayüzden gerçek MinGW-w64 + CMake derlemesi ve gerçek masaüstü OpenGL penceresi.
+- ⚡ **Kurulum yok.** Linke tıkla, kodu yaz, **Çalıştır**'a bas. Derleyici (Clang, WebAssembly'ye derlenmiş) tarayıcının içinde çalışır; sunucuya kod gönderilmez.
+- 🎯 **Gerçek C/C++, gerçek OpenGL kodu.** Ders kitabındaki `glBegin`/`glEnd`, `glutMainLoop`, shader'lı GLFW programları olduğu gibi derlenir. Tarayıcıdaki çıktı, aynı programın gerçek OpenGL ile çizdiği görüntüyle otomatik testlerde karşılaştırılır.
+- 🇹🇷 **Hatalar Türkçe.** `undefined reference`, `expected ';'` gibi derleyici iletileri sade Türkçeye çevrilir, nasıl düzeltileceği yazılır ve hatalı satır editörde işaretlenir.
+- 🎓 **Öğreterek öğretir.** Nokta-çizgiden ışığa, dokudan ekrana yazıya kadar Türkçe açıklamalı, tek tıkla açılan hazır örnekler.
+- 📴 **İnternet olmadan da çalışır.** İlk derlemeden sonra her şey önbellekte; projeler tarayıcında saklanır.
+- 🖥️ **İstersen yerel GPU'nla.** Windows'ta yerel modla aynı arayüzden gerçek MinGW-w64 + CMake derlemesi ve gerçek masaüstü OpenGL penceresi.
 
-## Hızlı başlangıç
+## 🚀 Hızlı başlangıç
 
-1. **[Uygulamayı aç](https://1ardatoptas.github.io/OpenGL-Web-IDE/)**; ilk açılıştaki kısa tanıtım turu arayüzü 6 adımda gösterir.
-2. **Yeni proje**'ye tıkla, profili seç (**Legacy** ya da **Modern**) ve istersen listeden bir örnek seç.
-3. **Çalıştır**'a bas. Program alttaki **Görüntü** panelinde açılır; klavye ve fare programa gider.
+1. 🌐 **[Uygulamayı aç](https://1ardatoptas.github.io/OpenGL-Web-IDE/)**; ilk açılıştaki kısa tanıtım turu arayüzü 6 adımda gösterir.
+2. ➕ **Yeni proje**'ye tıkla, profili seç (**Legacy** ya da **Modern**) ve istersen listeden bir örnek seç.
+3. ▶️ **Çalıştır**'a bas. Program alttaki **Görüntü** panelinde açılır; klavye ve fare programa gider.
 
-İlk derlemede derleyici bir kez indirilir (yaklaşık 27 MB, sıkıştırılmış); sonraki derlemeler birkaç saniye sürer.
+⏱️ İlk derlemede derleyici bir kez indirilir (yaklaşık 27 MB, sıkıştırılmış); sonraki derlemeler birkaç saniye sürer.
 
-Örnek: ilk üçgenin.
+🔺 **Örnek: ilk üçgenin**
 
 ```c
 #include <GL/freeglut.h>
@@ -84,26 +84,26 @@ int main(int argc, char **argv)
 }
 ```
 
-## Özellikler
+## ✨ Özellikler
 
 | | |
 |---|---|
-| **Tarayıcıda derleme** | C/C++ kodu Clang 21 ile WebAssembly'ye derlenir, WebGL2 ile çizilir; hepsi bir Web Worker'da, arayüz donmaz |
-| **İki OpenGL profili** | Legacy (OpenGL 1.x + FreeGLUT + GLU + GLAUX) ve Modern (OpenGL 3.3 core + GLFW + GLAD) |
-| **Monaco editör** | VS Code'un editörü: sözdizimi renklendirme, çoklu dosya, her `#include` satırında "bu kütüphane var mı" bilgisi |
-| **Türkçe hata açıklamaları** | Derleyici iletisi sade Türkçeye çevrilir; Sorunlar panelinden ilgili satıra gidilir |
-| **Görüntü paneli** | Program IDE içinde çalışır; **Ayrı pencerede aç** ile programın kendi pencere boyutunda ayrı bir pencereye alınır, tam ekran yapılabilir |
-| **Hazır örnekler** | 18 örnek: Ders 1–8, ışık ve malzeme, doku, ekrana yazı, display list, GLAUX, shader'lı küp … |
-| **Ekrana yazı ve doku** | `glutBitmapString`, `glutStrokeString` (gerçek FreeGLUT yazı tipleri), `glTexImage2D`, `glTexEnv`, PPM dosyasından doku |
-| **8 tema** | Standart, Sakura, Standart açık, Orman, Gökyüzü, Koyu yeşil, Endüstri, Lila; okunabilirlik (WCAG AA) testle ölçülür |
-| **Çevrimdışı** | Service worker önbelleği: bir kez açıldıktan sonra internetsiz açılır, derler, çalıştırır |
-| **Güvenli sınırlar** | Sonsuz döngü ve sonsuz `printf` sekmeyi kilitlemez: çıktı ve bellek sınırlı, **Durdur** anında çalışır |
+| ⚡ **Tarayıcıda derleme** | C/C++ kodu Clang 21 ile WebAssembly'ye derlenir, WebGL2 ile çizilir; hepsi bir Web Worker'da, arayüz donmaz |
+| 🧭 **İki OpenGL profili** | Legacy (OpenGL 1.x + FreeGLUT + GLU + GLAUX) ve Modern (OpenGL 3.3 core + GLFW + GLAD) |
+| 📝 **Monaco editör** | VS Code'un editörü: sözdizimi renklendirme, çoklu dosya, her `#include` satırında "bu kütüphane var mı" bilgisi |
+| 🇹🇷 **Türkçe hata açıklamaları** | Derleyici iletisi sade Türkçeye çevrilir; Sorunlar panelinden ilgili satıra gidilir |
+| 🖼️ **Görüntü paneli** | Program IDE içinde çalışır; **Ayrı pencerede aç** ile programın kendi pencere boyutunda ayrı bir pencereye alınır, tam ekran yapılabilir |
+| 🎓 **Hazır örnekler** | 18 örnek: Ders 1–8, ışık ve malzeme, doku, ekrana yazı, display list, GLAUX, shader'lı küp … |
+| 🔤 **Ekrana yazı ve doku** | `glutBitmapString`, `glutStrokeString` (gerçek FreeGLUT yazı tipleri), `glTexImage2D`, `glTexEnv`, PPM dosyasından doku |
+| 🎨 **8 tema** | Standart, Sakura, Standart açık, Orman, Gökyüzü, Koyu yeşil, Endüstri, Lila; okunabilirlik (WCAG AA) testle ölçülür |
+| 📴 **Çevrimdışı** | Service worker önbelleği: bir kez açıldıktan sonra internetsiz açılır, derler, çalıştırır |
+| 🛡️ **Güvenli sınırlar** | Sonsuz döngü ve sonsuz `printf` sekmeyi kilitlemez: çıktı ve bellek sınırlı, **Durdur** anında çalışır |
 
-## İki profil
+## 🧭 İki profil
 
 Profil proje oluştururken seçilir; iki profilin komutları aynı projede karıştırılmaz (gerçek dünyada da ayrı context'lerdir).
 
-| Legacy · FreeGLUT | Modern · GLFW 3.3 |
+| 🕹️ Legacy · FreeGLUT | 🎨 Modern · GLFW 3.3 |
 |---|---|
 | Sabit işlevli hat (fixed-function pipeline) | Shader tabanlı hat |
 | `glBegin` / `glEnd`, `glVertex`, `glColor` | VAO, VBO, EBO, `glDrawArrays` / `glDrawElements` |
@@ -112,21 +112,21 @@ Profil proje oluştururken seçilir; iki profilin komutları aynı projede karı
 | Doku, bitmap ve vektör yazı, hazır 3B şekiller | `while` döngülü GLFW programları |
 | FreeGLUT geri çağırmaları, eski GLAUX kitap örnekleri | GLAD 2 yükleyicisi |
 
-## Tarayıcı desteği
+## 🌐 Tarayıcı desteği
 
 | Tarayıcı | Legacy | Modern | Not |
 |---|---|---|---|
-| Chrome / Edge (güncel) | ✓ | ✓ | Modern profil WebAssembly JSPI kullanır (Chrome/Edge 137+) |
-| Firefox (güncel) | ✓ | ✓ | |
-| Safari | ? | ? | Gerçek Safari'de denenmedi; arayüz ve derleme testleri WebKit'te geçiyor |
+| 🟢 Chrome / Edge (güncel) | ✅ | ✅ | Modern profil WebAssembly JSPI kullanır (Chrome/Edge 137+) |
+| 🦊 Firefox (güncel) | ✅ | ✅ | |
+| 🧭 Safari | ❔ | ❔ | Gerçek Safari'de denenmedi; arayüz ve derleme testleri WebKit'te geçiyor |
 
-Gerekenler: WebAssembly, WebGL2, OffscreenCanvas. Eksik bir özellik varsa uygulama açılışta neyin eksik olduğunu Türkçe söyler.
+🔧 Gerekenler: WebAssembly, WebGL2, OffscreenCanvas. Eksik bir özellik varsa uygulama açılışta neyin eksik olduğunu Türkçe söyler.
 
-## Yerel mod (Windows, isteğe bağlı)
+## 🖥️ Yerel mod (Windows, isteğe bağlı)
 
 Tarayıcı modu çoğu iş için yeterli. Gerçek masaüstü OpenGL penceresi, yerel GPU ve FreeGLUT/GLFW'nin tamamı gerekiyorsa aynı arayüz yerel modda da çalışır.
 
-**Gereksinimler:** Windows 10/11 x64, OpenGL sürücüsü kurulu ekran kartı, Python 3.11+, Node.js 22.12+, MSYS2 UCRT64 (gcc, cmake, ninja, freeglut, glfw; kurulum betiği eksikleri söyler).
+📋 **Gereksinimler:** Windows 10/11 x64, OpenGL sürücüsü kurulu ekran kartı, Python 3.11+, Node.js 22.12+, MSYS2 UCRT64 (gcc, cmake, ninja, freeglut, glfw; kurulum betiği eksikleri söyler).
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
@@ -138,11 +138,11 @@ powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
 
 Servis yalnızca `127.0.0.1:8765` üzerinde açılır ve arayüzü tarayıcıda başlatır. Konsoldaki `…/#token=…` adresi oturuma özeldir. Projeler `%USERPROFILE%\OpenGLWebIDE\workspace` altında tutulur.
 
-Program masaüstünde kendi penceresinde açılır; **Görüntü** sekmesi onu WebRTC ile tarayıcıda da gösterir, tıklama ve tuşlar programa iletilir (`setup.ps1 -NoStream` ile atlanabilir).
+📡 Program masaüstünde kendi penceresinde açılır; **Görüntü** sekmesi onu WebRTC ile tarayıcıda da gösterir, tıklama ve tuşlar programa iletilir (`setup.ps1 -NoStream` ile atlanabilir).
 
-> **Güvenlik:** Yerel modda programlar düşük bütünlük seviyesinde, zaman/bellek/süreç sınırlarıyla ve Job Object içinde çalışır; servis token, `Origin` ve `Host` denetimi yapar. Yine de programlar dosyalarını okuyabilir ve ağa çıkabilir: **yalnızca güvendiğin kodu çalıştır.** Ayrıntı: [docs/SECURITY-REVIEW.md](docs/SECURITY-REVIEW.md).
+> 🔒 **Güvenlik:** Yerel modda programlar düşük bütünlük seviyesinde, zaman/bellek/süreç sınırlarıyla ve Job Object içinde çalışır; servis token, `Origin` ve `Host` denetimi yapar. Yine de programlar dosyalarını okuyabilir ve ağa çıkabilir: **yalnızca güvendiğin kodu çalıştır.** Ayrıntı: [docs/SECURITY-REVIEW.md](docs/SECURITY-REVIEW.md).
 
-## Nasıl çalışır?
+## ⚙️ Nasıl çalışır?
 
 ```text
  Tarayıcı modu                                     Yerel mod
@@ -158,12 +158,12 @@ Program masaüstünde kendi penceresinde açılır; **Görüntü** sekmesi onu W
 
 | Katman | Teknolojiler |
 |---|---|
-| Arayüz | React 19, TypeScript, Vite, Tailwind CSS, Monaco Editor, xterm.js |
-| Tarayıcıda derleme | Clang/LLD 21 → WebAssembly (WASI), [YoWASP](https://yowasp.org/) |
-| Tarayıcıda çalışma | WebGL2, OffscreenCanvas, Web Worker, WebAssembly JSPI |
-| Yerel servis | Python, FastAPI, WebSocket |
-| Yerel derleme | MinGW-w64 GCC, CMake, Ninja, FreeGLUT 3.8, GLFW, GLAD 2 |
-| Görüntü aktarımı | WebRTC (aiortc) |
+| 🧩 Arayüz | React 19, TypeScript, Vite, Tailwind CSS, Monaco Editor, xterm.js |
+| ⚡ Tarayıcıda derleme | Clang/LLD 21 → WebAssembly (WASI), [YoWASP](https://yowasp.org/) |
+| 🎮 Tarayıcıda çalışma | WebGL2, OffscreenCanvas, Web Worker, WebAssembly JSPI |
+| 🐍 Yerel servis | Python, FastAPI, WebSocket |
+| 🔨 Yerel derleme | MinGW-w64 GCC, CMake, Ninja, FreeGLUT 3.8, GLFW, GLAD 2 |
+| 📡 Görüntü aktarımı | WebRTC (aiortc) |
 
 ```text
 frontend/    React arayüzü, tarayıcı derleyicisi ve çalışma ortamı (WebGL2 üzerinde GL/GLUT/GLFW)
@@ -175,25 +175,25 @@ docs/        Gereksinimler, mimari, kararlar (ADR), görevler, test planı, güv
 scripts/     Kurulum betiği ve yardımcı araçlar
 ```
 
-## Desteklenen kütüphaneler
+## 📚 Desteklenen kütüphaneler
 
 Aşağıdaki her komut tarayıcı modunda derlenir ve çalışır. **Yerel modda** gerçek kütüphaneler kullanıldığından OpenGL, GLU ve FreeGLUT 3.8.0'ın tamamı vardır. Eksikler ve nedenleri: [docs/MISSING-FEATURES.md](docs/MISSING-FEATURES.md).
 
 | Kütüphane | `#include` | Profil | Ne işe yarar |
 |---|---|---|---|
-| OpenGL 1.x | `<GL/gl.h>` | Legacy | `glBegin`/`glEnd`, matris yığını, ışık, doku, display list |
-| GLU | `<GL/glu.h>` | Legacy | kamera, izdüşüm, mipmap |
-| FreeGLUT / GLUT | `<GL/freeglut.h>`, `<GL/glut.h>` | Legacy | pencere, klavye, fare, zamanlayıcı, hazır şekiller, ekrana yazı |
-| GLAUX | `<GL/glaux.h>` | Legacy | eski ders kitabı örnekleri için uyumluluk katmanı |
-| GLAD | `<glad/gl.h>` | Modern | OpenGL 3.3 core: shader, VAO, VBO, EBO, doku |
-| GLFW | `<GLFW/glfw3.h>` | Modern | pencere ve girdi (`while` döngüsü) |
-| `windows.h` (en küçük hali) | `<windows.h>` | ikisi | yalnız türler ve `Sleep` |
-| C / C++ standart kütüphanesi | `<stdio.h>`, `<math.h>`, `<iostream>`, `<vector>` … | ikisi | `printf`, `fopen`, STL; C++ istisnaları (`throw`) yok |
+| 🔺 OpenGL 1.x | `<GL/gl.h>` | Legacy | `glBegin`/`glEnd`, matris yığını, ışık, doku, display list |
+| 🎥 GLU | `<GL/glu.h>` | Legacy | kamera, izdüşüm, mipmap |
+| 🪟 FreeGLUT / GLUT | `<GL/freeglut.h>`, `<GL/glut.h>` | Legacy | pencere, klavye, fare, zamanlayıcı, hazır şekiller, ekrana yazı |
+| 📕 GLAUX | `<GL/glaux.h>` | Legacy | eski ders kitabı örnekleri için uyumluluk katmanı |
+| 🎨 GLAD | `<glad/gl.h>` | Modern | OpenGL 3.3 core: shader, VAO, VBO, EBO, doku |
+| 🎮 GLFW | `<GLFW/glfw3.h>` | Modern | pencere ve girdi (`while` döngüsü) |
+| 🪟 `windows.h` (en küçük hali) | `<windows.h>` | ikisi | yalnız türler ve `Sleep` |
+| 🧰 C / C++ standart kütüphanesi | `<stdio.h>`, `<math.h>`, `<iostream>`, `<vector>` … | ikisi | `printf`, `fopen`, STL; C++ istisnaları (`throw`) yok |
 
 <details>
-<summary><strong>Tüm komutların listesi</strong></summary>
+<summary><strong>📋 Tüm komutların listesi (tıkla)</strong></summary>
 
-### OpenGL 1.x — `<GL/gl.h>` (140 komut)
+### 🔺 OpenGL 1.x — `<GL/gl.h>` (140 komut)
 
 - **Display list:** `glCallList`, `glDeleteLists`, `glEndList`, `glGenLists`, `glIsList`, `glNewList`
 - **Çizim:** `glBegin`, `glEdgeFlag`, `glEdgeFlagv`, `glEnd`, `glRectd`, `glRectf`, `glRectfv`, `glRecti`, `glVertex2d`, `glVertex2dv`, `glVertex2f`, `glVertex2fv`, `glVertex2i`, `glVertex2iv`, `glVertex2s`, `glVertex3d`, `glVertex3dv`, `glVertex3f`, `glVertex3fv`, `glVertex3i`, `glVertex3iv`, `glVertex4f`
@@ -208,11 +208,11 @@ Aşağıdaki her komut tarayıcı modunda derlenir ve çalışır. **Yerel modda
 
 `glEnable`/`glDisable` ile açılabilenler: `GL_DEPTH_TEST`, `GL_BLEND`, `GL_CULL_FACE`, `GL_LIGHTING`, `GL_LIGHT0`–`GL_LIGHT7`, `GL_COLOR_MATERIAL`, `GL_NORMALIZE`, `GL_LINE_STIPPLE`, `GL_POLYGON_STIPPLE`, `GL_CLIP_PLANE0`–`GL_CLIP_PLANE5`, `GL_TEXTURE_2D`.
 
-### GLU — `<GL/glu.h>` (4 komut)
+### 🎥 GLU — `<GL/glu.h>` (4 komut)
 
 `gluBuild2DMipmaps`, `gluLookAt`, `gluOrtho2D`, `gluPerspective`
 
-### FreeGLUT / GLUT — `<GL/freeglut.h>`, `<GL/glut.h>` (41 komut)
+### 🪟 FreeGLUT / GLUT — `<GL/freeglut.h>`, `<GL/glut.h>` (41 komut)
 
 - **Başlatma ve pencere:** `glutCreateWindow`, `glutGet`, `glutGetWindow`, `glutInit`, `glutInitContextProfile`, `glutInitContextVersion`, `glutInitDisplayMode`, `glutInitWindowPosition`, `glutInitWindowSize`, `glutSetOption`
 - **Geri çağırmalar:** `glutDisplayFunc`, `glutIdleFunc`, `glutKeyboardFunc`, `glutMotionFunc`, `glutMouseFunc`, `glutPassiveMotionFunc`, `glutReshapeFunc`, `glutSpecialFunc`, `glutTimerFunc`
@@ -222,17 +222,17 @@ Aşağıdaki her komut tarayıcı modunda derlenir ve çalışır. **Yerel modda
 
 Klavye: harf/rakam ve Esc (27), Enter (13), Backspace (8), Tab (9), Delete (127) `glutKeyboardFunc`'a; ok tuşları, F1–F12, PageUp/PageDown, Home/End, Insert `glutSpecialFunc`'a (`GLUT_KEY_*`) gelir. Pencere boyutu verilmezse 300x300 (FreeGLUT gibi).
 
-### GLAUX — `<GL/glaux.h>` (30 komut)
+### 📕 GLAUX — `<GL/glaux.h>` (30 komut)
 
 `auxCloseWindow`, `auxExposeFunc`, `auxGetMouseLoc`, `auxIdleFunc`, `auxInitDisplayMode`, `auxInitPosition`, `auxInitWindowA`, `auxKeyFunc`, `auxMainLoop`, `auxMouseFunc`, `auxQuit`, `auxReshapeFunc`, `auxSolidBox`, `auxSolidCone`, `auxSolidCube`, `auxSolidCylinder`, `auxSolidOctahedron`, `auxSolidSphere`, `auxSolidTetrahedron`, `auxSolidTorus`, `auxSwapBuffers`, `auxWireBox`, `auxWireCone`, `auxWireCube`, `auxWireCylinder`, `auxWireOctahedron`, `auxWireSphere`, `auxWireTetrahedron`, `auxWireTorus`, `glViewport`
 
 Programlar `main` içinde çizip `Sleep(ms)` ile bekleyebilir (eski GLAUX tarzı); çizim bu süre boyunca ekranda kalır.
 
-### Modern OpenGL — `<glad/gl.h>` (62 komut)
+### 🎨 Modern OpenGL — `<glad/gl.h>` (62 komut)
 
 `glActiveTexture`, `glAttachShader`, `glBindBuffer`, `glBindTexture`, `glBindVertexArray`, `glBlendFunc`, `glBufferData`, `glBufferSubData`, `glClear`, `glClearColor`, `glCompileShader`, `glCreateProgram`, `glCreateShader`, `glCullFace`, `glDeleteBuffers`, `glDeleteProgram`, `glDeleteShader`, `glDeleteTextures`, `glDeleteVertexArrays`, `glDepthFunc`, `glDisable`, `glDisableVertexAttribArray`, `glDrawArrays`, `glDrawElements`, `glEnable`, `glEnableVertexAttribArray`, `glFinish`, `glFlush`, `glFrontFace`, `glGenBuffers`, `glGenTextures`, `glGenVertexArrays`, `glGenerateMipmap`, `glGetAttribLocation`, `glGetError`, `glGetIntegerv`, `glGetProgramInfoLog`, `glGetProgramiv`, `glGetShaderInfoLog`, `glGetShaderiv`, `glGetString`, `glGetUniformLocation`, `glLineWidth`, `glLinkProgram`, `glReadBuffer`, `glReadPixels`, `glShaderSource`, `glTexImage2D`, `glTexParameteri`, `glUniform1f`, `glUniform1i`, `glUniform2f`, `glUniform3f`, `glUniform3fv`, `glUniform4f`, `glUniform4fv`, `glUniformMatrix3fv`, `glUniformMatrix4fv`, `glUseProgram`, `glVertexAttribPointer`, `glViewport`, `gladLoadGL`
 
-### GLFW — `<GLFW/glfw3.h>` (24 komut)
+### 🎮 GLFW — `<GLFW/glfw3.h>` (24 komut)
 
 `glfwCreateWindow`, `glfwDestroyWindow`, `glfwGetCursorPos`, `glfwGetFramebufferSize`, `glfwGetKey`, `glfwGetMouseButton`, `glfwGetProcAddress`, `glfwGetTime`, `glfwGetWindowSize`, `glfwInit`, `glfwMakeContextCurrent`, `glfwPollEvents`, `glfwSetCursorPosCallback`, `glfwSetErrorCallback`, `glfwSetFramebufferSizeCallback`, `glfwSetKeyCallback`, `glfwSetMouseButtonCallback`, `glfwSetWindowShouldClose`, `glfwSetWindowTitle`, `glfwSwapBuffers`, `glfwSwapInterval`, `glfwTerminate`, `glfwWindowHint`, `glfwWindowShouldClose`
 
@@ -240,15 +240,15 @@ Modern profilin `while` döngüsü tarayıcının JSPI özelliğini kullanır (g
 
 </details>
 
-## Kendi kopyanı yayınla
+## 📦 Kendi kopyanı yayınla
 
 Tarayıcı modu statik bir sitedir; GitHub Pages'te ücretsiz yayınlanır.
 
-1. Bu depoyu fork'la (veya herkese açık yeni bir depoya push et).
-2. **Settings → Pages → Build and deployment → Source: GitHub Actions**.
-3. `main`'e her push'ta [`.github/workflows/pages.yml`](.github/workflows/pages.yml) testleri çalıştırır, derler ve yayınlar: `https://<kullanıcı-adı>.github.io/<depo-adı>/`
+1. 🍴 Bu depoyu fork'la (veya herkese açık yeni bir depoya push et).
+2. ⚙️ **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+3. 🚀 `main`'e her push'ta [`.github/workflows/pages.yml`](.github/workflows/pages.yml) testleri çalıştırır, derler ve yayınlar: `https://<kullanıcı-adı>.github.io/<depo-adı>/`
 
-## Geliştirme
+## 🛠️ Geliştirme
 
 ```powershell
 cd frontend; npm install; npm run dev
@@ -256,27 +256,27 @@ cd frontend; npm install; npm run dev
 
 | Komut | Ne yapar |
 |---|---|
-| `npm test` | birim testleri (Vitest) |
-| `npm run e2e:web` | tarayıcı modu uçtan uca testleri (Playwright, Edge); `e2e:web:all` + Firefox, WebKit |
-| `npm run e2e` | yerel mod uçtan uca testleri |
-| `.venv\Scripts\python -m pytest -q` | backend, motor ve her örneğin yerel derlenip çalıştırılması |
+| 🧪 `npm test` | birim testleri (Vitest) |
+| 🌐 `npm run e2e:web` | tarayıcı modu uçtan uca testleri (Playwright, Edge); `e2e:web:all` + Firefox, WebKit |
+| 🖥️ `npm run e2e` | yerel mod uçtan uca testleri |
+| 🐍 `.venv\Scripts\python -m pytest -q` | backend, motor ve her örneğin yerel derlenip çalıştırılması |
 
 Mimari, kararlar (ADR) ve test planı [docs/](docs/) klasöründe; ayrıntılı komutlar [CLAUDE.md](CLAUDE.md)'de.
 
-## Katkıda bulun
+## 🤝 Katkıda bulun
 
 Hata bildirimleri, örnek önerileri ve katkılar memnuniyetle karşılanır.
 
-- Hata bildirirken kodu ve hangi tarayıcıyı kullandığını yaz; mümkünse hatayı tekrar üreten en kısa programı ekle.
-- Legacy ve Modern profilleri ayrı tut; aynı projede karıştırma.
-- Yeni özellik veya düzeltmeyle birlikte testini de ekle.
+- 🐞 Hata bildirirken kodu ve hangi tarayıcıyı kullandığını yaz; mümkünse hatayı tekrar üreten en kısa programı ekle.
+- 🧭 Legacy ve Modern profilleri ayrı tut; aynı projede karıştırma.
+- 🧪 Yeni özellik veya düzeltmeyle birlikte testini de ekle.
 
-[**Hata bildir / öneri gönder →**](https://github.com/1ArdaToptas/OpenGL-Web-IDE/issues)
+💬 [**Hata bildir / öneri gönder →**](https://github.com/1ArdaToptas/OpenGL-Web-IDE/issues)
 
-## Lisans
+## 📄 Lisans
 
-[MIT](LICENSE) © 2026 Arda Toptaş. Canlı sitede dağıtılan üçüncü taraf yazılımların (LLVM/Clang derleyicisi, wasi-libc, React, Monaco, xterm.js, FreeGLUT yazı tipi verisi …) lisansları derlemede `LICENSES.txt` olarak üretilir; uygulamada araç çubuğundaki **©** düğmesiyle açılır. Yerel modun şablonundaki GLAD lisansı: [`templates/modern-glfw/third_party/glad/README.md`](templates/modern-glfw/third_party/glad/README.md).
+⚖️ [MIT](LICENSE) © 2026 Arda Toptaş. Canlı sitede dağıtılan üçüncü taraf yazılımların (LLVM/Clang derleyicisi, wasi-libc, React, Monaco, xterm.js, FreeGLUT yazı tipi verisi …) lisansları derlemede `LICENSES.txt` olarak üretilir; uygulamada araç çubuğundaki **©** düğmesiyle açılır. Yerel modun şablonundaki GLAD lisansı: [`templates/modern-glfw/third_party/glad/README.md`](templates/modern-glfw/third_party/glad/README.md).
 
 <sub>OpenGL® ve oval logo, Hewlett Packard Enterprise'ın ABD'de ve/veya diğer ülkelerde markası veya tescilli markasıdır; WebGL, Khronos Group Inc.'in markasıdır. Bu proje Hewlett Packard Enterprise veya Khronos Group ile bağlantılı değildir ve onlarca onaylanmamıştır. Uygulamanın logosu özgündür, resmî OpenGL logosu değildir.</sub>
 
-<p align="center"><sub>Grafik programlamayı öğrenen ve öğretenler için yapıldı.</sub></p>
+<p align="center"><sub>❤️ Grafik programlamayı öğrenen ve öğretenler için yapıldı. ⭐ Beğendiysen depoya yıldız ver!</sub></p>
