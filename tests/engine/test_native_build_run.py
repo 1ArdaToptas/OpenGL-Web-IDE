@@ -101,6 +101,8 @@ EXAMPLE_REFERENCE = {
     ("legacy", "glaux"): (255, 204, 0),  # GLAUX katmanı: ortadaki dolu küre
     ("legacy", "isik-malzeme"): (178, 45, 45),  # ışıklı kırmızı küre (GL_LIGHT0 + malzeme)
     ("legacy", "liste-kirpma-desen"): (51, 204, 102),  # kırpılmış dikdörtgenin sağ yarısı
+    ("legacy", "doku-dama"): (240, 240, 240),  # GL_REPLACE dama dokusunun orta (açık) karesi
+    ("legacy", "doku-ppm"): (255, 210, 0),  # src/doku.ppm'in ortasındaki sarı blok (ikili dosya fread ile)
 }
 
 

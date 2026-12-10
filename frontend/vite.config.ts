@@ -23,6 +23,8 @@ export default defineConfig({
   // Derleyici (clang WASM) kaynaklarını import.meta.url ile bulur: ön paketlenirse yollar bozulur.
   optimizeDeps: { exclude: ["@yowasp/clang"] },
   worker: { format: "es" },
+  // Örneklerdeki doku resimleri (ikili) pakete base64 olarak gömülür (src/web/examples.ts, ?inline)
+  assetsInclude: ["**/*.ppm", "**/*.bmp"],
   test: {
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],

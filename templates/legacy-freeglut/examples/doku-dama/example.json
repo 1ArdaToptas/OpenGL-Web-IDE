@@ -1,0 +1,5 @@
+{
+  "title": "Doku: dama ve glTexEnv",
+  "description": "Kodla üretilen dama dokusu: glGenTextures, glBindTexture, glTexImage2D, glTexParameteri, glTexCoord2f; GL_MODULATE / GL_REPLACE / GL_DECAL, gluBuild2DMipmaps ve eksik mipmap hatası.",
+  "kind": "statik"
+}

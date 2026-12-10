@@ -45,9 +45,10 @@ export function compileArgs(paths: string[], s: BuildSettings): string[] {
   ];
 }
 
-function toTree(files: Record<string, string>): Tree {
+function toTree(files: Record<string, string | Uint8Array>): Tree {
   const root: Tree = {};
   for (const [path, content] of Object.entries(files)) {
+    if (typeof content !== "string") continue; // ikili dosyalar (doku resimleri) derleyiciye gitmez
     const parts = path.split("/");
     let node = root;
     for (const dir of parts.slice(0, -1)) node = (node[dir] ??= {}) as Tree;
@@ -103,9 +104,9 @@ export class BrowserCompiler {
     return this.worker;
   }
 
-  compile(files: Record<string, string>, settings: BuildSettings): Promise<CompileResult> {
+  compile(files: Record<string, string | Uint8Array>, settings: BuildSettings): Promise<CompileResult> {
     const id = this.nextId++;
-    const args = compileArgs(Object.keys(files), settings);
+    const args = compileArgs(Object.keys(files).filter((p) => typeof files[p] === "string"), settings);
     return new Promise((resolve) => {
       this.pending.set(id, resolve);
       if (this.idleTimer) clearTimeout(this.idleTimer);

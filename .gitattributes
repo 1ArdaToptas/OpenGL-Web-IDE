@@ -1,0 +1,3 @@
+# Doku resimleri ikilidir: satır sonu dönüşümü (core.autocrlf) baytlarını bozmasın
+*.ppm binary
+*.bmp binary

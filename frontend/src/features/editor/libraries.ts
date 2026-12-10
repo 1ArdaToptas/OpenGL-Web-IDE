@@ -41,8 +41,8 @@ const MISSING: Record<string, string> = {
   "signal.h": "tarayıcıda yok; bu satırı silin",
   "setjmp.h": "tarayıcıda yok; bu satırı silin",
   "glm/glm.hpp": "GLM matematik kütüphanesi yok; matrisleri kendiniz hesaplayın",
-  "stb_image.h": "resim yükleme kütüphanesi yok",
-  "SOIL.h": "resim yükleme kütüphanesi yok",
+  "stb_image.h": "resim yükleme kütüphanesi yok; PPM dosyasını fopen/fread ile kendiniz okuyun (örnek: Doku: PPM dosyasından)",
+  "SOIL.h": "resim yükleme kütüphanesi yok; PPM dosyasını fopen/fread ile kendiniz okuyun (örnek: Doku: PPM dosyasından)",
 };
 
 export function headerStatus(header: string): HeaderInfo {
@@ -134,7 +134,6 @@ export function closestFunction(name: string): string | null {
 
 const SPECIAL: [RegExp, string][] = [
   [/^glut(Solid|Wire)/, "bu hazır şekil tarayıcı sürümünde henüz yok (küre, küp ve simit var: glutSolidSphere, glutSolidCube, glutSolidTorus); yerel modda çalışır"],
-  [/^glTexCoord/, "eski tarz doku (resim kaplama) tarayıcı sürümünde henüz yok; yerel modda çalışır"],
   [/^aux(RGB|DIB)ImageLoad/, "resim yükleme (GLAUX) bu IDE'de yok; dokuyu kod içinde bir dizi olarak tanımlayın"],
   [/^auxDrawStr/, "ekrana yazı yazma (GLAUX) bu IDE'de yok"],
   [/^aux(Solid|Wire)(Teapot|Icosahedron|Dodecahedron)$/, "bu hazır şekil tarayıcı sürümünde yok; yerel modda çalışır"],

@@ -742,3 +742,59 @@ test("GLUT yazı: bitmap yazı gerçek FreeGLUT ile piksel piksel aynı, vektör
   expect(result.strokeMissing / result.strokeLit).toBeLessThan(0.02);
   expect(result.strokeExtra / result.strokeLit).toBeLessThan(0.02);
 });
+
+// Doku kaplama: referanslar yerel MinGW + gerçek OpenGL'de aynı noktalardan ölçüldü (2026-12-10; değerler
+// OpenGL'in doku ortamı denklemleriyle de birebir: GL_NEAREST süzgeç, 8 bitlik tam sayı çarpımı).
+const REF_DOKU_DAMA: [number, number, number[]][] = [
+  [0.5, 0.5, [240, 240, 240]], // GL_REPLACE: dama ortası (açık kare); NPOT 40x40 doku
+  [0.44, 0.36, [30, 90, 200]], // GL_REPLACE: koyu kare
+  [0.175, 0.5, [240, 120, 120]], // GL_MODULATE: açık kare × (1, 0.5, 0.5)
+  [0.115, 0.5, [30, 45, 100]], // GL_MODULATE: koyu kare × (1, 0.5, 0.5)
+  [0.825, 0.5, [255, 140, 0]], // GL_DECAL: RGBA dokunun opak ortası
+  [0.705, 0.64, [51, 204, 76]], // GL_DECAL: saydam köşe → çokgenin yeşili
+  [0.875, 0.135, [229, 229, 51]], // eksik mipmap: doku kapalı sayılır, kare kendi rengiyle (siyah değil)
+  [0.02, 0.02, [26, 26, 31]], // zemin
+  // gluBuild2DMipmaps + GL_LINEAR_MIPMAP_LINEAR, 256 tekrar: ~20 doku pikseli/ekran pikseli → 4.–5. düzey (düz gri)
+  [0.25, 0.875, [140, 140, 140]],
+  [0.5, 0.875, [140, 140, 140]],
+];
+const REF_DOKU_PPM: [number, number, number[]][] = [
+  [0.5, 0.5, [255, 210, 0]], // ortadaki sarı blok
+  [0.3125, 0.3125, [200, 13, 10]], // sol üst: CR, LF baytları
+  [0.6875, 0.3125, [26, 0, 255]], // sağ üst: Ctrl-Z, NUL
+  [0.3125, 0.6875, [195, 40, 128]], // sol alt: geçersiz UTF-8 (C3 28 80)
+  [0.6875, 0.6875, [10, 200, 13]], // sağ alt
+  [0.02, 0.02, [26, 26, 31]],
+];
+
+async function expectPixels(page: Page, refs: [number, number, number[]][], tol: number) {
+  const got = [];
+  for (const [fx, fy] of refs) got.push(await canvasAt(page, fx, fy));
+  test.info().annotations.push({ type: "pikseller", description: JSON.stringify(got) });
+  expect(got.map((px, i) => near(px, refs[i][2], tol) || px)).toEqual(refs.map(() => true));
+}
+
+test("doku: dama + GL_MODULATE/REPLACE/DECAL + gluBuild2DMipmaps + eksik doku, masaüstü OpenGL ile aynı", async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 1800 }); // tuval 1:1 (800x600)
+  await openWeb(page);
+  await createProject(page, uniqueName("doku"), "Doku: dama ve glTexEnv (statik)");
+  await button(page, "Çalıştır").click();
+  await expect(page.getByLabel(/Program penceresi/)).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByRole("tab", { name: /Sorunlar \(0\)/ })).toBeVisible();
+  await expect.poll(async () => near(await canvasAt(page, 0.5, 0.5), [240, 240, 240], 6), { timeout: 20_000 }).toBe(true);
+  await expectPixels(page, REF_DOKU_DAMA, 6);
+  await showTerminal(page);
+  await expect(terminal(page)).not.toContainText("uyarı");
+});
+
+test("doku: ikili PPM dosyası fopen/fread ile okunur, bayt bayt doğru kaplanır", async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 1800 });
+  await openWeb(page);
+  await createProject(page, uniqueName("ppm"), "Doku: PPM dosyasından (statik)");
+  await button(page, "Çalıştır").click();
+  await expect(page.getByLabel(/Program penceresi/)).toBeVisible({ timeout: 120_000 });
+  await expect.poll(async () => near(await canvasAt(page, 0.5, 0.5), [255, 210, 0], 6), { timeout: 20_000 }).toBe(true);
+  await expectPixels(page, REF_DOKU_PPM, 6);
+  await showTerminal(page);
+  await expect(terminal(page)).toContainText("doku.ppm: 30x30");
+});

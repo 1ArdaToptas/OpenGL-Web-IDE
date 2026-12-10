@@ -19,7 +19,7 @@ interface Options {
   /** legacy: FreeGLUT + OpenGL 1.x taklidi; modern: GLFW + GL 3.3 → WebGL2 (JSPI gerekir). */
   profile?: "legacy" | "modern";
   /** Programın fopen ile okuyabileceği proje dosyaları (ör. shaders/*.vert), salt okunur. */
-  files?: Record<string, string>;
+  files?: Record<string, string | Uint8Array>;
   timeoutMs?: number;
   maxOutputBytes?: number;
   onOutput: (stream: "stdout" | "stderr", text: string) => void;

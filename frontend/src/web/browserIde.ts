@@ -8,12 +8,15 @@ import type { RunResult } from "../runtime/runner";
 import { PathRejected, validateFilePath, validateProjectName } from "./paths";
 import type { KeyValueStore } from "./store";
 
+/** Proje dosyaları: metin (kaynak, shader) ya da ikili (ör. doku resmi .ppm); IndexedDB ikisini de saklar. */
+export type ProjectFiles = Record<string, string | Uint8Array>;
+
 export interface WebExample extends ExampleInfo {
-  files: Record<string, string>;
+  files: ProjectFiles;
 }
 
 interface Compiler {
-  compile(files: Record<string, string>, settings: BuildSettings): Promise<{
+  compile(files: ProjectFiles, settings: BuildSettings): Promise<{
     ok: boolean;
     wasm?: Uint8Array;
     output: string;
@@ -26,7 +29,7 @@ interface RunnerOptions {
   canvas: HTMLCanvasElement;
   wasm: Uint8Array;
   profile: Profile;
-  files: Record<string, string>;
+  files: ProjectFiles;
   env?: Record<string, string>;
   timeoutMs?: number;
   onOutput: (stream: "stdout" | "stderr", text: string) => void;
@@ -100,8 +103,8 @@ export class BrowserIde {
     return (await this.o.store.get<ProjectInfo[]>("projects")) ?? [];
   }
 
-  private async files(name: string): Promise<Record<string, string>> {
-    const files = await this.o.store.get<Record<string, string>>(`files:${name}`);
+  private async files(name: string): Promise<ProjectFiles> {
+    const files = await this.o.store.get<ProjectFiles>(`files:${name}`);
     if (!files) reject(404, `Proje bulunamadı: ${name}`);
     return files!;
   }
@@ -158,14 +161,18 @@ export class BrowserIde {
             const dir = parts.slice(0, i).join("/");
             entries.set(dir, { path: dir, type: "dir" });
           }
-          entries.set(path, { path, type: "file", size: new TextEncoder().encode(content).length });
+          const size = typeof content === "string" ? new TextEncoder().encode(content).length : content.length;
+          entries.set(path, { path, type: "file", size });
         }
         return [...entries.values()].sort((a, b) => a.path.localeCompare(b.path));
       },
       async readFile(name: string, rel: string) {
         const files = await ide.files(name);
         if (!(rel in files)) reject(404, "Dosya bulunamadı");
-        return { path: rel, content: files[rel] };
+        const content = files[rel];
+        // Yerel servisle aynı: ikili dosya editörde açılmaz (program fopen ile okur)
+        if (typeof content !== "string") reject(415, "Dosya UTF-8 metin değil");
+        return { path: rel, content: content as string };
       },
       async writeFile(name: string, rel: string, content: string) {
         guard(() => validateFilePath(rel));

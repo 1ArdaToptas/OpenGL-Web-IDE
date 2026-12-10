@@ -18,6 +18,18 @@ describe("WEB_EXAMPLES (templates/ klasöründen derleme anında)", () => {
     expect(Object.keys(find("legacy", "baslangic")!.files)).toEqual(["src/main.c"]);
   });
 
+  it("ikili doku resmi (PPM) bayt bayt gelir: metin gibi okunup bozulmaz", () => {
+    const files = find("legacy", "doku-ppm")!.files;
+    const ppm = files["src/doku.ppm"];
+    expect(ppm).toBeInstanceOf(Uint8Array);
+    const bytes = ppm as Uint8Array;
+    expect(new TextDecoder().decode(bytes.subarray(0, 2))).toBe("P6");
+    // 30x30 RGB + başlık; geçersiz UTF-8 (0xC3 0x28 0x80) korunur
+    expect(bytes.length).toBe(2754);
+    expect(bytes.findIndex((_, i) => bytes[i] === 0xc3 && bytes[i + 1] === 0x28 && bytes[i + 2] === 0x80)).toBeGreaterThan(0);
+    expect(typeof files["src/main.c"]).toBe("string");
+  });
+
   it("modern örnekler shader dosyalarıyla gelir; GLAD gibi motor dosyaları gelmez", () => {
     const kup = find("modern", "kup")!;
     expect(Object.keys(kup.files).sort()).toEqual(["shaders/kup.frag", "shaders/kup.vert", "src/main.c"]);

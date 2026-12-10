@@ -49,7 +49,7 @@ interface Start {
   canvas: OffscreenCanvas;
   env: Record<string, string>;
   profile: "legacy" | "modern";
-  files: Record<string, string>;
+  files: Record<string, string | Uint8Array>;
   maxOutputBytes?: number;
 }
 

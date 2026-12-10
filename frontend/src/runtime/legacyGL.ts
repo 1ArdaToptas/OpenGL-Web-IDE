@@ -1,6 +1,6 @@
 // OpenGL 1.x (compatibility) taklidi — WebGL2 ile çizer. Köşeler CPU'da dönüştürülür (model-görünüm → göz uzayı →
 // izdüşüm); ışıklandırma köşe başına CPU'da (lighting.ts, OpenGL 1.x denklemi). İlkeller geometry.ts ile üçgen/çizgi/
-// noktaya çevrilir. Kırpma düzlemleri ve çokgen deseni parça (fragment) aşamasında uygulanır.
+// noktaya çevrilir. Kırpma düzlemleri, çokgen deseni ve doku kaplaması (glTexEnv) parça (fragment) aşamasında uygulanır.
 // Display list: listelenebilir her çağrı exec() üzerinden geçer; glNewList açıkken kaydedilir (gösterge argümanları
 // kayıt anında değere çevrilir), glCallList yeniden oynatır.
 import { GL, type Segment, type Vertex, primitiveToGeometry, stippleDistances, thickSegment } from "./geometry";
@@ -8,6 +8,10 @@ import { type Lighting, type Material, type Vec4, createLighting, shade } from "
 import * as M from "./matrix";
 import { type FontData, glutTextImports } from "./glutText";
 import { type Primitive, cube, sphere, torus } from "./shapes";
+import {
+  type Base, type Level, TX, applyBase, baseCode, baseFormat, components, envCode, gluMipmaps, imageBytes, isComplete,
+  mipChain, unpackRGBA, wrapToWebGL,
+} from "./texture";
 
 const C = {
   DEPTH_BUFFER_BIT: 0x100, COLOR_BUFFER_BIT: 0x4000, MODELVIEW: 0x1700, PROJECTION: 0x1701,
@@ -25,17 +29,30 @@ const C = {
 
 // aDist: glLineStipple için çizgi boyunca piksel uzaklığı (desenli çizgilerde köşeler NDC'de, w=1).
 // aEye: göz uzayı konumu (glClipPlane: düzlem denklemi göz uzayında, parça başına sınanır).
+// aTex: doku koordinatı (s, t, r, q; GL_TEXTURE matrisiyle dönüştürülmüş) — parçada s/q, t/q ile örneklenir.
 const VS = `#version 300 es
-in vec4 aPos; in vec4 aColor; in float aDist; in vec4 aEye; uniform float uPointSize;
-out vec4 vColor; out float vDist; out vec4 vEye;
-void main() { gl_Position = aPos; gl_PointSize = uPointSize; vColor = aColor; vDist = aDist; vEye = aEye; }`;
+in vec4 aPos; in vec4 aColor; in float aDist; in vec4 aEye; in vec4 aTex; uniform float uPointSize;
+out vec4 vColor; out float vDist; out vec4 vEye; out vec4 vTex;
+void main() { gl_Position = aPos; gl_PointSize = uPointSize; vColor = aColor; vDist = aDist; vEye = aEye; vTex = aTex; }`;
 const FS = `#version 300 es
 precision highp float; precision highp int;
-in vec4 vColor; in float vDist; in vec4 vEye;
+in vec4 vColor; in float vDist; in vec4 vEye; in vec4 vTex;
 uniform int uStipple; uniform int uPattern; uniform float uFactor;
 uniform int uClipMask; uniform vec4 uClip[6];
 uniform int uPolyOn; uniform highp uint uPoly[32];
+// Doku ortamı (OpenGL 1.x tablo 3.22/3.23): uTexEnv 0 MODULATE 1 REPLACE 2 DECAL 3 BLEND 4 ADD;
+// uTexBase 0 renk (L, RGB), 1 renk + alfa (LA, RGBA), 2 yalnız alfa (A).
+uniform int uTexOn; uniform sampler2D uTex; uniform int uTexEnv; uniform int uTexBase; uniform vec4 uTexEnvColor;
 out vec4 outColor;
+vec4 texEnv(vec4 f, vec4 s) {
+  if (uTexBase == 2) return vec4(f.rgb, uTexEnv == 1 ? s.a : uTexEnv == 2 ? f.a : f.a * s.a);
+  float a = uTexBase == 1 && uTexEnv != 2 ? (uTexEnv == 1 ? s.a : f.a * s.a) : f.a;
+  if (uTexEnv == 1) return vec4(s.rgb, a);
+  if (uTexEnv == 2) return vec4(uTexBase == 1 ? mix(f.rgb, s.rgb, s.a) : s.rgb, a);
+  if (uTexEnv == 3) return vec4(mix(f.rgb, uTexEnvColor.rgb, s.rgb), uTexBase == 1 ? f.a * s.a : f.a);
+  if (uTexEnv == 4) return vec4(min(f.rgb + s.rgb, 1.0), a);
+  return vec4(f.rgb * s.rgb, a);
+}
 void main() {
   if (uStipple == 1) {
     int bit = int(floor(vDist / uFactor)) % 16;
@@ -51,7 +68,7 @@ void main() {
     ivec2 c = ivec2(gl_FragCoord.xy);
     if (((uPoly[c.y & 31] >> uint(31 - (c.x & 31))) & 1u) == 0u) discard;
   }
-  outColor = vColor;
+  outColor = uTexOn == 1 ? texEnv(vColor, textureProj(uTex, vTex.xyw)) : vColor;
 }`;
 
 type Canvas = HTMLCanvasElement | OffscreenCanvas;
@@ -69,23 +86,51 @@ type Fn = (...args: never[]) => unknown;
 const IMMEDIATE = new Set([
   "glGenLists", "glNewList", "glEndList", "glDeleteLists", "glIsList", "glFlush", "glFinish", "glGetError",
   "glGetString", "glGetIntegerv", "glReadBuffer", "glReadPixels", "glPixelStorei",
+  "glGenTextures", "glDeleteTextures", "glIsTexture",
 ]);
+
+/** Değer argümanlı iç op'lar: C'ye doğrudan açılmaz, imports() gösterge/çeşit sarmalayıcılarıyla çağırır. */
+const INTERNAL = new Set([
+  "glVertex4f", "glLight", "glLightModel", "glMaterial", "glLoadMatrix", "glMultMatrix", "glRasterPos4f", "glBitmap",
+  "glTexImage2D", "glTexSubImage2D", "glTexParameter", "glTexEnv", "glTexCoord4f",
+]);
+
+/** Doku nesnesi: WebGL dokusu + masaüstü GL tamlık kuralı için düzey bilgileri ve parametreler. */
+interface Texture {
+  gl: WebGLTexture;
+  levels: (Level | undefined)[];
+  min: number;
+  mag: number;
+  generateMipmap: boolean;
+}
 
 export class LegacyGL {
   private gl: WebGL2RenderingContext;
   private program: WebGLProgram;
   private vbo: WebGLBuffer;
   private distVbo: WebGLBuffer;
-  private attr: Record<"aPos" | "aColor" | "aDist" | "aEye", number>;
+  private attr: Record<"aPos" | "aColor" | "aDist" | "aEye" | "aTex", number>;
   private uni: Record<string, WebGLUniformLocation | null> = {};
   private flat = false;
   private stipple = { on: false, factor: 1, pattern: 0xffff };
   private polyStipple = { on: false, rows: new Uint32Array(32).fill(0xffffffff) };
   private clip = { mask: 0, planes: Array.from({ length: 6 }, () => [0, 0, 0, 0]) };
-  private stacks: Record<number, M.Mat4[]> = { [C.MODELVIEW]: [M.identity()], [C.PROJECTION]: [M.identity()] };
+  private stacks: Record<number, M.Mat4[]> = {
+    [C.MODELVIEW]: [M.identity()], [C.PROJECTION]: [M.identity()], [TX.TEXTURE]: [M.identity()],
+  };
   private matrixMode: number = C.MODELVIEW;
   private color: Vec4 = [1, 1, 1, 1];
   private normal: [number, number, number] = [0, 0, 1];
+  private texCoord: Vec4 = [0, 0, 0, 1];
+  /** Doku nesneleri; 0 = varsayılan doku (glBindTexture çağrılmadan glTexImage2D de çalışır). */
+  private textures = new Map<number, Texture>();
+  private boundTexture = 0;
+  private nextTexture = 1;
+  private texture2D = false;
+  private texEnv = { mode: TX.MODULATE as number, color: [0, 0, 0, 0] as Vec4 };
+  /** Doku kapalıyken örnekleyiciye bağlı 1x1 beyaz doku (WebGL "dokusuz birim" uyarısı vermesin). */
+  private whiteTexture: WebGLTexture;
+  private warned = new Set<string>();
   private edgeFlag = 1;
   private light: Lighting = createLighting();
   private lit = false;
@@ -96,7 +141,7 @@ export class LegacyGL {
   private polygonMode: number = GL.FILL;
   private viewport: [number, number, number, number];
   /** Geçerli raster konumu (pencere koordinatı, derinlik 0..1) ve glRasterPos anındaki renk (OpenGL kuralı) */
-  private raster = { valid: true, x: 0, y: 0, z: 0, color: [1, 1, 1, 1] as Vec4 };
+  private raster = { valid: true, x: 0, y: 0, z: 0, color: [1, 1, 1, 1] as Vec4, tex: [0, 0, 0, 1] as Vec4 };
   private unpackAlignment = 4;
   private begin: { mode: number; verts: Vertex[]; mv: M.Mat4; mvp: M.Mat4; nInv: M.Mat4 | null } | null = null;
   private strings = new Map<string, number>();
@@ -120,10 +165,17 @@ export class LegacyGL {
     this.vbo = gl.createBuffer()!;
     this.distVbo = gl.createBuffer()!;
     const a = (n: string) => gl.getAttribLocation(this.program, n);
-    this.attr = { aPos: a("aPos"), aColor: a("aColor"), aDist: a("aDist"), aEye: a("aEye") };
-    for (const n of ["uPointSize", "uStipple", "uPattern", "uFactor", "uClipMask", "uClip", "uPolyOn", "uPoly"]) {
+    this.attr = { aPos: a("aPos"), aColor: a("aColor"), aDist: a("aDist"), aEye: a("aEye"), aTex: a("aTex") };
+    for (const n of ["uPointSize", "uStipple", "uPattern", "uFactor", "uClipMask", "uClip", "uPolyOn", "uPoly",
+      "uTexOn", "uTex", "uTexEnv", "uTexBase", "uTexEnvColor"]) {
       this.uni[n] = gl.getUniformLocation(this.program, n);
     }
+    gl.useProgram(this.program);
+    gl.uniform1i(this.uni.uTex, 0);
+    this.whiteTexture = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, this.whiteTexture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     this.viewport = [0, 0, canvas.width, canvas.height];
     gl.viewport(...this.viewport);
     this.ops = this.createOps();
@@ -200,7 +252,14 @@ export class LegacyGL {
       }
       color = shade(this.light, eye, n);
     }
-    b.verts.push([cx, cy, cz, cw, ...color, ...eye, this.edgeFlag]);
+    b.verts.push([cx, cy, cz, cw, ...color, ...eye, this.edgeFlag, ...this.currentTexCoord()]);
+  }
+
+  /** Geçerli doku koordinatı GL_TEXTURE matrisiyle dönüştürülmüş olarak (köşe anında, OpenGL kuralı). */
+  private currentTexCoord(): Vec4 {
+    const t = this.stacks[TX.TEXTURE].at(-1)!;
+    const [s, tt, r, q] = this.texCoord;
+    return M.transform(t, s, tt, r, q) as Vec4;
   }
 
   private end() {
@@ -231,8 +290,9 @@ export class LegacyGL {
   private draw(primitive: number, verts: Vertex[], dist?: number[], polygon = false) {
     if (!verts.length) return;
     const gl = this.gl;
-    const { aPos, aColor, aDist, aEye } = this.attr;
+    const { aPos, aColor, aDist, aEye, aTex } = this.attr;
     gl.useProgram(this.program);
+    this.bindTextureState();
     if (dist) {
       gl.bindBuffer(gl.ARRAY_BUFFER, this.distVbo);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(dist), gl.STREAM_DRAW);
@@ -250,22 +310,27 @@ export class LegacyGL {
     const poly = polygon && this.polyStipple.on;
     gl.uniform1i(this.uni.uPolyOn, poly ? 1 : 0);
     if (poly) gl.uniform1uiv(this.uni.uPoly, this.polyStipple.rows);
-    // köşe başına 12 kayan sayı: konum(4) renk(4) göz(4)
-    const data = new Float32Array(verts.length * 12);
+    // köşe başına 16 kayan sayı: konum(4) renk(4) göz(4) doku(4); köşede [12] kenar bayrağı, [13..16] doku koordinatı
+    const data = new Float32Array(verts.length * 16);
     verts.forEach((v, i) => {
-      data.set(v.slice(0, 8), i * 12);
-      data.set(v.length >= 12 ? v.slice(8, 12) : [0, 0, 0, 1], i * 12 + 8);
+      data.set(v.slice(0, 8), i * 16);
+      data.set(v.length >= 12 ? v.slice(8, 12) : [0, 0, 0, 1], i * 16 + 8);
+      data.set(v.length >= 17 ? v.slice(13, 17) : [0, 0, 0, 1], i * 16 + 12);
     });
     gl.uniform1f(this.uni.uPointSize, this.pointSize);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
     gl.bufferData(gl.ARRAY_BUFFER, data, gl.STREAM_DRAW);
     gl.enableVertexAttribArray(aPos);
-    gl.vertexAttribPointer(aPos, 4, gl.FLOAT, false, 48, 0);
+    gl.vertexAttribPointer(aPos, 4, gl.FLOAT, false, 64, 0);
     gl.enableVertexAttribArray(aColor);
-    gl.vertexAttribPointer(aColor, 4, gl.FLOAT, false, 48, 16);
+    gl.vertexAttribPointer(aColor, 4, gl.FLOAT, false, 64, 16);
     if (aEye >= 0) {
       gl.enableVertexAttribArray(aEye);
-      gl.vertexAttribPointer(aEye, 4, gl.FLOAT, false, 48, 32);
+      gl.vertexAttribPointer(aEye, 4, gl.FLOAT, false, 64, 32);
+    }
+    if (aTex >= 0) {
+      gl.enableVertexAttribArray(aTex);
+      gl.vertexAttribPointer(aTex, 4, gl.FLOAT, false, 64, 48);
     }
     gl.drawArrays(primitive, 0, verts.length);
   }
@@ -307,6 +372,7 @@ export class LegacyGL {
       y: vy + ((cy / cw + 1) * vh) / 2,
       z: (cz / cw + 1) / 2,
       color: [...color] as Vec4,
+      tex: this.currentTexCoord(), // bitmap parçaları da dokulanır (OpenGL kuralı)
     };
   }
 
@@ -337,7 +403,7 @@ export class LegacyGL {
         const start = i;
         while (i < width && bits[j * width + i]) i++;
         const [a, b, c, d] = [nx(x0 + start), nx(x0 + i), ny(y0 + j), ny(y0 + j + 1)];
-        for (const [px, py] of [[a, c], [b, c], [b, d], [a, c], [b, d], [a, d]]) verts.push([px, py, z, 1, ...r.color]);
+        for (const [px, py] of [[a, c], [b, c], [b, d], [a, c], [b, d], [a, d]]) verts.push([px, py, z, 1, ...r.color, 0, 0, 0, 1, 1, ...r.tex]);
       }
     }
     if (verts.length) {
@@ -440,6 +506,8 @@ export class LegacyGL {
     if (c === C.LINE_STIPPLE) this.stipple.on = on;
     else if (c === C.POLYGON_STIPPLE) this.polyStipple.on = on;
     else if (c === C.LIGHTING) this.lit = on;
+    else if (c === TX.TEXTURE_2D) this.texture2D = on;
+    else if (c === TX.TEXTURE_1D) this.warnOnce("GL_TEXTURE_1D desteklenmiyor (yalnız GL_TEXTURE_2D)");
     else if (c === C.NORMALIZE || c === C.RESCALE_NORMAL) this.normalize = on;
     else if (c === C.COLOR_MATERIAL) {
       this.colorMaterial.on = on;
@@ -452,6 +520,137 @@ export class LegacyGL {
       const wc = c === C.BLEND ? gl.BLEND : c === C.DEPTH_TEST ? gl.DEPTH_TEST : c === C.CULL_FACE ? gl.CULL_FACE : 0;
       if (wc) (on ? gl.enable : gl.disable).call(gl, wc);
     }
+  }
+
+  // ---- Doku ----
+  private warnOnce(message: string) {
+    if (this.warned.has(message)) return;
+    this.warned.add(message);
+    this.o.onWarning(message);
+  }
+
+  /** Doku nesnesi (yoksa oluşturur: eski GL'de glGenTextures'sız ad da bağlanabilir; 0 varsayılan doku). */
+  private texture(name: number): Texture {
+    let t = this.textures.get(name);
+    if (!t) {
+      const gl = this.gl;
+      t = { gl: gl.createTexture()!, levels: [], min: TX.NEAREST_MIPMAP_LINEAR, mag: TX.LINEAR, generateMipmap: false };
+      // OpenGL varsayılanları (WebGL'inkiyle aynı, açıkça yazılır)
+      gl.bindTexture(gl.TEXTURE_2D, t.gl);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, t.min);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, t.mag);
+      this.textures.set(name, t);
+    }
+    return t;
+  }
+
+  private target2D(target: number, fn: string): boolean {
+    if (target === TX.TEXTURE_2D) return true;
+    this.warnOnce(`${fn}: yalnız GL_TEXTURE_2D destekleniyor (hedef 0x${target.toString(16)})`);
+    return false;
+  }
+
+  /** Çizimden önce: GL_TEXTURE_2D açık ve bağlı doku tamsa (masaüstü kuralı) dokuyla, değilse dokusuz çiz. */
+  private bindTextureState() {
+    const gl = this.gl;
+    const t = this.texture2D ? this.textures.get(this.boundTexture) : undefined;
+    const on = !!t && isComplete(t.levels, t.min);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, on ? t!.gl : this.whiteTexture);
+    gl.uniform1i(this.uni.uTexOn, on ? 1 : 0);
+    if (!on) return;
+    gl.uniform1i(this.uni.uTexEnv, Math.max(0, envCode(this.texEnv.mode)));
+    gl.uniform1i(this.uni.uTexBase, baseCode(t!.levels[0]!.base));
+    gl.uniform4fv(this.uni.uTexEnvColor, this.texEnv.color);
+  }
+
+  /** glTexImage2D (pikseller çağrı anında RGBA'ya açılmış; iç biçim burada uygulanır). */
+  private texImage(target: number, level: number, base: Base, w: number, h: number, rgba: Uint8Array | null) {
+    if (!this.target2D(target, "glTexImage2D")) return;
+    const gl = this.gl;
+    const max = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
+    if (level < 0 || w < 0 || h < 0 || w > max || h > max) {
+      return this.o.onWarning(`glTexImage2D: geçersiz boyut ${w}x${h} (düzey ${level}; en büyük ${max})`);
+    }
+    const t = this.texture(this.boundTexture);
+    const data = rgba ? applyBase(rgba.slice(), base) : null; // kopya: display list kaydı değişmesin
+    gl.bindTexture(gl.TEXTURE_2D, t.gl);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    gl.texImage2D(gl.TEXTURE_2D, level, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+    t.levels[level] = { w, h, base };
+    // GL_GENERATE_MIPMAP (GL 1.4): düzey 0 değişince alt düzeyler yeniden üretilir
+    if (level === 0 && t.generateMipmap && w > 0 && h > 0) {
+      const chain = mipChain(data ?? new Uint8Array(w * h * 4), w, h);
+      chain.slice(1).forEach((l, i) => {
+        gl.texImage2D(gl.TEXTURE_2D, i + 1, gl.RGBA8, l.w, l.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, l.data);
+        t.levels[i + 1] = { w: l.w, h: l.h, base };
+      });
+    }
+  }
+
+  private texSubImage(target: number, level: number, x: number, y: number, w: number, h: number, rgba: Uint8Array) {
+    if (!this.target2D(target, "glTexSubImage2D")) return;
+    const t = this.textures.get(this.boundTexture);
+    const l = t?.levels[level];
+    if (!t || !l || x < 0 || y < 0 || x + w > l.w || y + h > l.h) {
+      return this.o.onWarning(`glTexSubImage2D: bölge (${x}, ${y}, ${w}x${h}) dokunun düzey ${level} sınırı dışında ya da düzey tanımsız`);
+    }
+    const gl = this.gl;
+    gl.bindTexture(gl.TEXTURE_2D, t.gl);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    gl.texSubImage2D(gl.TEXTURE_2D, level, x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, applyBase(rgba.slice(), l.base));
+    if (level === 0 && t.generateMipmap) gl.generateMipmap(gl.TEXTURE_2D);
+  }
+
+  private texParameter(target: number, pname: number, v: number[]) {
+    if (!this.target2D(target, "glTexParameter")) return;
+    const gl = this.gl;
+    const t = this.texture(this.boundTexture);
+    gl.bindTexture(gl.TEXTURE_2D, t.gl);
+    const value = v[0];
+    if (pname === TX.TEXTURE_MIN_FILTER || pname === TX.TEXTURE_MAG_FILTER) {
+      const ok = pname === TX.TEXTURE_MAG_FILTER ? value === TX.NEAREST || value === TX.LINEAR
+        : value === TX.NEAREST || value === TX.LINEAR || (value >= TX.NEAREST_MIPMAP_NEAREST && value <= TX.LINEAR_MIPMAP_LINEAR);
+      if (!ok) return this.o.onWarning(`glTexParameter: geçersiz süzgeç 0x${value.toString(16)}`);
+      if (pname === TX.TEXTURE_MIN_FILTER) t.min = value;
+      else t.mag = value;
+      gl.texParameteri(gl.TEXTURE_2D, pname, value);
+    } else if (pname === TX.TEXTURE_WRAP_S || pname === TX.TEXTURE_WRAP_T) {
+      const mode = wrapToWebGL(value);
+      if (mode === null) return this.o.onWarning(`glTexParameter: geçersiz sarma kipi 0x${value.toString(16)}`);
+      if (mode !== value) this.warnOnce("GL_CLAMP / GL_CLAMP_TO_BORDER tarayıcıda GL_CLAMP_TO_EDGE gibi davranır (WebGL'de kenarlık rengi yok)");
+      gl.texParameteri(gl.TEXTURE_2D, pname, mode);
+    } else if (pname === TX.GENERATE_MIPMAP) t.generateMipmap = value !== 0;
+    else if (pname === TX.TEXTURE_BORDER_COLOR) this.warnOnce("GL_TEXTURE_BORDER_COLOR desteklenmiyor (WebGL'de kenarlık rengi yok)");
+    else this.warnOnce(`glTexParameter: 0x${pname.toString(16)} parametresi desteklenmiyor`);
+  }
+
+  private texEnvParam(target: number, pname: number, v: number[]) {
+    if (target !== TX.TEXTURE_ENV) return this.warnOnce(`glTexEnv: yalnız GL_TEXTURE_ENV destekleniyor (hedef 0x${target.toString(16)})`);
+    if (pname === TX.TEXTURE_ENV_MODE) {
+      if (envCode(v[0]) < 0) return this.warnOnce(`glTexEnv: GL_TEXTURE_ENV_MODE 0x${v[0].toString(16)} desteklenmiyor (MODULATE, REPLACE, DECAL, BLEND, ADD)`);
+      this.texEnv.mode = v[0];
+    } else if (pname === TX.TEXTURE_ENV_COLOR) this.texEnv.color = [v[0], v[1], v[2], v[3]];
+  }
+
+  /** Bellekteki görüntüyü çağrı anındaki GL_UNPACK_ALIGNMENT ile RGBA'ya açar (display list'e değer olarak kaydedilir). */
+  private readImage(fn: string, ptr: number, w: number, h: number, format: number, type: number): Uint8Array | null | false {
+    if (type !== TX.UNSIGNED_BYTE) {
+      this.warnOnce(`${fn}: yalnız GL_UNSIGNED_BYTE piksel türü destekleniyor (tür 0x${type.toString(16)})`);
+      return false;
+    }
+    if (!components(format)) {
+      this.warnOnce(`${fn}: piksel biçimi 0x${format.toString(16)} desteklenmiyor (GL_RGB, GL_RGBA, GL_BGR_EXT, GL_BGRA_EXT, GL_LUMINANCE, GL_LUMINANCE_ALPHA, GL_ALPHA)`);
+      return false;
+    }
+    if (!ptr || w <= 0 || h <= 0) return null;
+    const n = imageBytes(w, h, format, this.unpackAlignment);
+    const mem = this.o.memory().buffer;
+    if (ptr + n > mem.byteLength) {
+      this.o.onWarning(`${fn}: piksel verisi bellek dışına taşıyor`);
+      return false;
+    }
+    return unpackRGBA(new Uint8Array(mem, ptr, n), w, h, format, this.unpackAlignment);
   }
 
   // ---- Display list ----
@@ -559,6 +758,36 @@ export class LegacyGL {
         if (i >= 0 && i < 6) this.clip.planes[i] = [0, 1, 2, 3].map((j) => eq.reduce((s, e, k) => s + e * inv[j * 4 + k], 0));
       },
       glBlendFunc: (s: number, d: number) => gl.blendFunc(s, d), // sabit değerleri WebGL ile aynı
+
+      glTexCoord4f: (s: number, t: number, r: number, q: number) => void (this.texCoord = [s, t, r, q]),
+      glGenTextures: (n: number, ptr: number) => {
+        const out = new Uint32Array(this.o.memory().buffer, ptr, Math.max(0, n));
+        for (let i = 0; i < n; i++) {
+          while (this.textures.has(this.nextTexture)) this.nextTexture++;
+          out[i] = this.nextTexture++;
+        }
+      },
+      glDeleteTextures: (n: number, ptr: number) => {
+        for (const name of new Uint32Array(this.o.memory().buffer, ptr, Math.max(0, n))) {
+          const t = name ? this.textures.get(name) : undefined; // 0 (varsayılan doku) silinmez
+          if (!t) continue;
+          gl.deleteTexture(t.gl);
+          this.textures.delete(name);
+          if (this.boundTexture === name) this.boundTexture = 0;
+        }
+      },
+      glIsTexture: (name: number) => (name && this.textures.has(name) ? 1 : 0),
+      glBindTexture: (target: number, name: number) => {
+        if (!this.target2D(target, "glBindTexture")) return;
+        this.boundTexture = name;
+        this.texture(name);
+      },
+      glTexImage2D: (target: number, level: number, base: Base, w: number, h: number, rgba: Uint8Array | null) =>
+        this.texImage(target, level, base, w, h, rgba),
+      glTexSubImage2D: (target: number, level: number, x: number, y: number, w: number, h: number, rgba: Uint8Array) =>
+        this.texSubImage(target, level, x, y, w, h, rgba),
+      glTexParameter: (target: number, pname: number, v: number[]) => this.texParameter(target, pname, v),
+      glTexEnv: (target: number, pname: number, v: number[]) => this.texEnvParam(target, pname, v),
       glRasterPos4f: (x: number, y: number, z: number, w: number) => this.setRasterPos(x, y, z, w),
       glBitmap: (w: number, h: number, xo: number, yo: number, xm: number, ym: number, bits: ArrayLike<number>) =>
         this.bitmap(w, h, xo, yo, xm, ym, bits),
@@ -613,6 +842,8 @@ export class LegacyGL {
         ),
       glGetIntegerv: (pname: number, ptr: number) => {
         if (pname === C.VIEWPORT) new Int32Array(this.o.memory().buffer).set(this.viewport, ptr >> 2);
+        else if (pname === TX.TEXTURE_BINDING_2D) new Int32Array(this.o.memory().buffer)[ptr >> 2] = this.boundTexture;
+        else if (pname === TX.MAX_TEXTURE_SIZE) new Int32Array(this.o.memory().buffer)[ptr >> 2] = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
         else if (pname === C.CURRENT_RASTER_POSITION_VALID) new Int32Array(this.o.memory().buffer)[ptr >> 2] = this.raster.valid ? 1 : 0;
       },
       glReadBuffer: () => {},
@@ -638,7 +869,7 @@ export class LegacyGL {
         : pname === C.SPOT_DIRECTION ? 3 : 1;
     const imports: Record<string, Fn> = {};
     for (const name of Object.keys(this.ops)) {
-      if (!["glVertex4f", "glLight", "glLightModel", "glMaterial", "glLoadMatrix", "glMultMatrix", "glRasterPos4f", "glBitmap"].includes(name)) imports[name] = x(name);
+      if (!INTERNAL.has(name)) imports[name] = x(name);
     }
     Object.assign(imports, {
       // Köşe çeşitleri
@@ -719,6 +950,57 @@ export class LegacyGL {
       glMateriali: (f: number, pname: number, v: number) => e("glMaterial", [f, pname, [v]]),
       glMaterialfv: (f: number, pname: number, p: number) => e("glMaterial", [f, pname, this.f32(p, count(pname))]),
       glMaterialiv: (f: number, pname: number, p: number) => e("glMaterial", [f, pname, this.i32(p, count(pname))]),
+      // Doku koordinatı
+      glTexCoord1f: (s: number) => e("glTexCoord4f", [s, 0, 0, 1]),
+      glTexCoord1d: (s: number) => e("glTexCoord4f", [s, 0, 0, 1]),
+      glTexCoord2f: (s: number, t: number) => e("glTexCoord4f", [s, t, 0, 1]),
+      glTexCoord2d: (s: number, t: number) => e("glTexCoord4f", [s, t, 0, 1]),
+      glTexCoord2i: (s: number, t: number) => e("glTexCoord4f", [s, t, 0, 1]),
+      glTexCoord2s: (s: number, t: number) => e("glTexCoord4f", [s, t, 0, 1]),
+      glTexCoord3f: (s: number, t: number, r: number) => e("glTexCoord4f", [s, t, r, 1]),
+      glTexCoord3d: (s: number, t: number, r: number) => e("glTexCoord4f", [s, t, r, 1]),
+      glTexCoord4f: (s: number, t: number, r: number, q: number) => e("glTexCoord4f", [s, t, r, q]),
+      glTexCoord4d: (s: number, t: number, r: number, q: number) => e("glTexCoord4f", [s, t, r, q]),
+      glTexCoord2fv: (p: number) => e("glTexCoord4f", [...this.f32(p, 2), 0, 1]),
+      glTexCoord2dv: (p: number) => e("glTexCoord4f", [...this.f64(p, 2), 0, 1]),
+      glTexCoord2iv: (p: number) => e("glTexCoord4f", [...this.i32(p, 2), 0, 1]),
+      glTexCoord3fv: (p: number) => e("glTexCoord4f", [...this.f32(p, 3), 1]),
+      glTexCoord4fv: (p: number) => e("glTexCoord4f", this.f32(p, 4)),
+      // Doku görüntüsü: pikseller çağrı anında okunur (display list'e değer olarak kaydedilir, OpenGL kuralı)
+      glTexImage2D: (target: number, level: number, internal: number, w: number, h: number, border: number, format: number, type: number, p: number) => {
+        const base = baseFormat(internal);
+        if (!base) return this.warnOnce(`glTexImage2D: iç biçim 0x${internal.toString(16)} desteklenmiyor`);
+        if (border !== 0) return this.warnOnce("glTexImage2D: doku kenarlığı (border = 1) desteklenmiyor; border 0 olmalı");
+        const rgba = this.readImage("glTexImage2D", p, w, h, format, type);
+        if (rgba !== false) e("glTexImage2D", [target, level, base, w, h, rgba]);
+      },
+      glTexSubImage2D: (target: number, level: number, x: number, y: number, w: number, h: number, format: number, type: number, p: number) => {
+        const rgba = this.readImage("glTexSubImage2D", p, w, h, format, type);
+        if (rgba) e("glTexSubImage2D", [target, level, x, y, w, h, rgba]);
+      },
+      gluBuild2DMipmaps: (target: number, internal: number, w: number, h: number, format: number, type: number, p: number) => {
+        const base = baseFormat(internal);
+        if (!base) {
+          this.warnOnce(`gluBuild2DMipmaps: iç biçim 0x${internal.toString(16)} desteklenmiyor`);
+          return 100900; // GLU_INVALID_ENUM
+        }
+        if (w < 1 || h < 1) return 100901; // GLU_INVALID_VALUE
+        const rgba = this.readImage("gluBuild2DMipmaps", p, w, h, format, type);
+        if (!rgba) return 100900;
+        const max = this.gl.getParameter(this.gl.MAX_TEXTURE_SIZE) as number;
+        gluMipmaps(rgba, w, h, max).forEach((l, i) => e("glTexImage2D", [target, i, base, l.w, l.h, l.data]));
+        return 0;
+      },
+      glTexParameteri: (t: number, pname: number, v: number) => e("glTexParameter", [t, pname, [v]]),
+      glTexParameterf: (t: number, pname: number, v: number) => e("glTexParameter", [t, pname, [v]]),
+      glTexParameteriv: (t: number, pname: number, p: number) => e("glTexParameter", [t, pname, this.i32(p, pname === TX.TEXTURE_BORDER_COLOR ? 4 : 1)]),
+      glTexParameterfv: (t: number, pname: number, p: number) => e("glTexParameter", [t, pname, this.f32(p, pname === TX.TEXTURE_BORDER_COLOR ? 4 : 1)]),
+      glTexEnvi: (t: number, pname: number, v: number) => e("glTexEnv", [t, pname, [v]]),
+      glTexEnvf: (t: number, pname: number, v: number) => e("glTexEnv", [t, pname, [v]]),
+      glTexEnvfv: (t: number, pname: number, p: number) => e("glTexEnv", [t, pname, this.f32(p, pname === TX.TEXTURE_ENV_COLOR ? 4 : 1)]),
+      glTexEnviv: (t: number, pname: number, p: number) =>
+        // tamsayı renk bileşenleri [-2^31, 2^31-1] → [-1, 1] (OpenGL dönüşümü); kip olduğu gibi
+        e("glTexEnv", [t, pname, pname === TX.TEXTURE_ENV_COLOR ? this.i32(p, 4).map((v) => v / 2147483647) : this.i32(p, 1)]),
     });
     return imports;
   }

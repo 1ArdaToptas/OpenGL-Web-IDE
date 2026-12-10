@@ -126,6 +126,25 @@ describe("WASI", () => {
       expect(open("shaders/yok.frag").errno).toBe(44);
     });
 
+    it("ikili dosya bayt bayt okunur (doku resmi: NUL, CR LF, Ctrl-Z, geçersiz UTF-8 bozulmaz)", () => {
+      const memory = new WebAssembly.Memory({ initial: 1 });
+      const image = new Uint8Array([0x50, 0x36, 0x0a, 0x00, 0x0d, 0x0a, 0x1a, 0xc3, 0x28, 0x80, 0xff, 0xfe]);
+      const wasi = createWasi({ stdout: vi.fn(), stderr: vi.fn(), memory: () => memory, files: { "src/doku.ppm": image } });
+      const view = new DataView(memory.buffer);
+      const bytes = new Uint8Array(memory.buffer);
+      bytes.set(new TextEncoder().encode("src/doku.ppm"), 1000);
+      expect(wasi.path_open(3, 0, 1000, 12, 0, 0n, 0n, 0, 2000)).toBe(0);
+      const fd = view.getUint32(2000, true);
+      // fread iki parçada: 5 + 100 bayt istenir, 12 gelir
+      view.setUint32(0, 3000, true);
+      view.setUint32(4, 5, true);
+      view.setUint32(8, 3005, true);
+      view.setUint32(12, 100, true);
+      expect(wasi.fd_read(fd, 0, 2, 24)).toBe(0);
+      expect(view.getUint32(24, true)).toBe(image.length);
+      expect([...bytes.subarray(3000, 3000 + image.length)]).toEqual([...image]);
+    });
+
     it("dizin dışına çıkış ve yazma reddedilir", () => {
       const { open } = fsSetup();
       expect(open("../gizli.txt").errno).toBe(44);

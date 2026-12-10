@@ -1,0 +1,5 @@
+{
+  "title": "Doku: PPM dosyasından",
+  "description": "src/doku.ppm (ikili P6 PPM) fopen(\"rb\")/fread ile okunur ve kareye kaplanır: satır sırası, GL_UNPACK_ALIGNMENT ve GL_CLAMP_TO_EDGE.",
+  "kind": "statik"
+}

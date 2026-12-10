@@ -304,7 +304,9 @@ function IdeApp({ token, deps: injected, mode = "local", canvasHost, downloads, 
     try {
       const tree = await api.tree(name);
       dispatch({ type: "projectOpened", project: info, tree });
-      const first = tree.find((t) => t.type === "file" && t.path.startsWith("src/"));
+      // Önce kaynak kod: src/ altında ikili dosya (ör. doku resmi doku.ppm) alfabede önde olabilir
+      const files = tree.filter((t) => t.type === "file" && t.path.startsWith("src/"));
+      const first = files.find((t) => /\.(c|cpp)$/i.test(t.path)) ?? files[0];
       if (first) await openFile(first.path, name);
     } catch (e) {
       reportError(e, "Proje açılamadı");

@@ -9,6 +9,8 @@ const EXAMPLES: WebExample[] = [
     files: { "src/main.c": "int main(void){return 0;}" } },
   { id: "sekiller", profile: "legacy" as const, title: "Şekiller", description: "d", kind: "statik" as const,
     files: { "src/main.c": "/* sekiller */" } },
+  { id: "resim", profile: "legacy" as const, title: "Resim", description: "d", kind: "statik" as const,
+    files: { "src/main.c": "/* resim */", "src/doku.ppm": new Uint8Array([0x50, 0x36, 0x00, 0xc3, 0x28]) } },
   { id: "kup", profile: "modern" as const, title: "Küp", description: "d", kind: "statik" as const,
     files: { "src/main.c": "/* kup */", "shaders/kup.vert": "#version 330 core", "shaders/kup.frag": "#version 330 core" } },
 ];
@@ -51,6 +53,18 @@ describe("BrowserIde", () => {
       { path: "src", type: "dir" },
       { path: "src/main.c", type: "file", size: 14 },
     ]);
+  });
+
+  it("ikili dosya (doku resmi) saklanır, ağaçta bayt boyutuyla görünür, çalıştırmaya bayt olarak gider; editörde 415", async () => {
+    const { api, events, createRunner } = setup();
+    await api.createProject("p", "legacy", "resim");
+    expect((await api.tree("p")).find((e) => e.path === "src/doku.ppm")).toEqual({ path: "src/doku.ppm", type: "file", size: 5 });
+    await expect(api.readFile("p", "src/doku.ppm")).rejects.toMatchObject({ status: 415 });
+    await api.build("p", {});
+    await vi.waitFor(() => expect(events.at(-1)?.type).toBe("job.exited"));
+    await api.run("p", {});
+    const files = (createRunner.mock.calls[0][0] as unknown as { files: Record<string, unknown> }).files;
+    expect([...(files["src/doku.ppm"] as Uint8Array)]).toEqual([0x50, 0x36, 0x00, 0xc3, 0x28]);
   });
 
   it("aynı ad 409, geçersiz ad 400", async () => {
@@ -146,7 +160,7 @@ describe("BrowserIde", () => {
   it("örnek listesi iki profili de verir (dosya içerikleri olmadan)", async () => {
     const { api } = setup();
     const list = await api.examples();
-    expect(list.map((e) => `${e.profile}/${e.id}`)).toEqual(["legacy/baslangic", "legacy/sekiller", "modern/kup"]);
+    expect(list.map((e) => `${e.profile}/${e.id}`)).toEqual(["legacy/baslangic", "legacy/sekiller", "legacy/resim", "modern/kup"]);
     expect(list[0]).not.toHaveProperty("files");
   });
 });
