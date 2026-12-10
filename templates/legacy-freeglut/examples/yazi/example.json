@@ -1,0 +1,5 @@
+{
+  "title": "Ekrana yazı (bitmap ve vektör yazı tipleri)",
+  "description": "glRasterPos + glutBitmapString/glutBitmapCharacter ile 7 bitmap yazı tipi, glutBitmapLength ile ortalama; glutStrokeString ile ölçeklenip döndürülebilen vektör yazı.",
+  "kind": "statik"
+}

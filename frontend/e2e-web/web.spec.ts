@@ -659,3 +659,86 @@ test("sekme simgesi (favicon) logodan; dosya yüklenir", { tag: "@tum-tarayicila
   expect(res.headers()["content-type"]).toContain("image/png");
   expect((await res.body()).length).toBeGreaterThan(1000);
 });
+
+test("© düğmesi lisans dosyasını açar: MIT, marka bildirimi ve sitede dağıtılan üçüncü taraf lisanslar", async ({ page }) => {
+  await openWeb(page);
+  const link = page.getByRole("link", { name: "Lisanslar ve marka bildirimi" });
+  await expect(link).toBeVisible();
+  const res = await page.request.get(new URL((await link.getAttribute("href"))!, page.url()).href);
+  expect(res.status()).toBe(200);
+  const text = await res.text();
+  for (const s of [
+    "MIT License",
+    "Hewlett Packard Enterprise",
+    "react 19",
+    "monaco-editor",
+    "@yowasp/clang",
+    "LLVM Exceptions to the Apache 2.0 License",
+    "Pawel W. Olszta",
+    "Arda Toptaş", // UTF-8 doğru okunuyor
+  ])
+    expect(text).toContain(s);
+});
+
+test("GLUT yazı: bitmap yazı gerçek FreeGLUT ile piksel piksel aynı, vektör yazı aynı şekilde", async ({ page }) => {
+  // Tuval 1:1 gösterilsin (640×360); referans: aynı örnek gerçek OpenGL + FreeGLUT 3.8.0 (scripts/glut-fonts)
+  await page.setViewportSize({ width: 1400, height: 1800 });
+  await openWeb(page);
+  await createProject(page, uniqueName("yazi"), "Ekrana yazı (bitmap ve vektör yazı tipleri) (statik)");
+  await button(page, "Çalıştır").click();
+  const canvas = page.getByLabel(/Program penceresi/);
+  await expect(canvas).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByRole("tab", { name: /Sorunlar \(0\)/ })).toBeVisible();
+  const box = async () => (await canvas.boundingBox())!;
+  await expect.poll(async () => Math.round((await box()).width), { timeout: 10_000 }).toBe(642); // 640 + 1 px kenarlık × 2
+  await page.waitForTimeout(500);
+  const shot = (await canvas.screenshot()).toString("base64");
+  const ref = (await import("node:fs")).readFileSync(new URL("./fixtures/yazi-referans.png", import.meta.url)).toString("base64");
+  const result = await page.evaluate(async ([a, b]) => {
+    const load = async (b64: string) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${b64}`;
+      await img.decode();
+      const c = new OffscreenCanvas(img.width, img.height);
+      c.getContext("2d")!.drawImage(img, 0, 0);
+      return { w: img.width, h: img.height, d: c.getContext("2d")!.getImageData(0, 0, img.width, img.height).data };
+    };
+    const G = await load(a); // tuval + 1 px kenarlık; kesirli konumda ekran görüntüsü bir satır fazla olabilir
+    const R = await load(b);
+    const at = (img: typeof G, x: number, y: number) => (y * img.w + x) * 4;
+    const bg = [R.d[0], R.d[1], R.d[2]];
+    const lit = (img: typeof G, x: number, y: number) => {
+      if (x < 0 || y < 0 || x >= img.w || y >= img.h) return false;
+      const i = at(img, x, y);
+      return Math.abs(img.d[i] - bg[0]) + Math.abs(img.d[i + 1] - bg[1]) + Math.abs(img.d[i + 2] - bg[2]) > 60;
+    };
+    const near = (img: typeof G, x: number, y: number) => [-1, 0, 1].some((dy) => [-1, 0, 1].some((dx) => lit(img, x + dx, y + dy)));
+    const bitmapRegion = (x: number, y: number) => x < 320 || y > 300; // sol yarı + alttaki ortalanmış satır
+    const diffAt = (ox: number, oy: number) => {
+      let diff = 0;
+      for (let y = 0; y < 360; y++) for (let x = 0; x < 640; x++) {
+        if (!bitmapRegion(x, y)) continue;
+        const i = at(R, x, y), j = at(G, x + ox, y + oy);
+        if ([0, 1, 2].some((k) => Math.abs(R.d[i + k] - G.d[j + k]) > 8)) diff++;
+      }
+      return diff;
+    };
+    // Kenarlık 1 px; kesirli yerleşimde ±1 satır/sütun: en iyi hizayı seç
+    const [bitmapDiff, ox, oy] = [[1, 1], [1, 2], [2, 1], [2, 2], [0, 1], [1, 0]]
+      .map(([x, y]) => [diffAt(x, y), x, y]).sort((p, q) => p[0] - q[0])[0];
+    let bitmapLit = 0, strokeLit = 0, strokeMissing = 0, strokeExtra = 0;
+    for (let y = 0; y < 360; y++) for (let x = 0; x < 640; x++) {
+      if (bitmapRegion(x, y)) { if (lit(R, x, y)) bitmapLit++; continue; }
+      // vektör yazı: şekil (1 px komşuluk) — sürücüler çizgi kenarını farklı yumuşatır
+      if (lit(R, x, y)) { strokeLit++; if (!near(G, x + ox, y + oy)) strokeMissing++; }
+      if (lit(G, x + ox, y + oy) && !near(R, x, y)) strokeExtra++;
+    }
+    return { bitmapDiff, bitmapLit, strokeLit, strokeMissing, strokeExtra, offset: [ox, oy] };
+  }, [shot, ref] as const);
+  test.info().annotations.push({ type: "karşılaştırma", description: JSON.stringify(result) });
+  expect(result.bitmapLit).toBeGreaterThan(2000); // gerçekten yazı var
+  expect(result.bitmapDiff).toBe(0);
+  expect(result.strokeLit).toBeGreaterThan(300);
+  expect(result.strokeMissing / result.strokeLit).toBeLessThan(0.02);
+  expect(result.strokeExtra / result.strokeLit).toBeLessThan(0.02);
+});

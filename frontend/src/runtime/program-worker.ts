@@ -3,6 +3,7 @@
 // Ana iş parçacığı (runner.ts) gerektiğinde bu Worker'ı terminate() ile anında öldürür.
 import { Glfw } from "./glfw";
 import { Glut, type InputEvent, MainLoopStarted } from "./glut";
+import { TEXT_FUNCTIONS } from "./glutText";
 import { LegacyGL } from "./legacyGL";
 import { ModernGL } from "./modernGL";
 import { OutputBatcher } from "./outputBatch";
@@ -73,6 +74,7 @@ async function start({ wasm, canvas, env, profile, files, maxOutputBytes }: Star
 
   let env_: Record<string, unknown>;
   let suspending: string[] = [];
+  let legacy: LegacyGL | null = null;
   if (profile === "modern") {
     if (!jspi.Suspending || !jspi.promising) {
       throw new Error("Modern (GLFW) profil bu tarayıcıda çalışmıyor: WebAssembly JSPI gerekir (Chrome/Edge 137+).");
@@ -100,6 +102,7 @@ async function start({ wasm, canvas, env, profile, files, maxOutputBytes }: Star
       onLeave: () => exit(0, "exit"),
     });
     gl = new LegacyGL(canvas, { memory, malloc, onWarning: (m) => out("stderr")(`uyarı: ${m}\n`) });
+    legacy = gl;
     input = (e) => glut.input(e);
     stopLoop = () => glut.stop();
     env_ = { ...gl.imports(), ...glut.imports() };
@@ -136,6 +139,9 @@ async function start({ wasm, canvas, env, profile, files, maxOutputBytes }: Star
 
   const module = await WebAssembly.compile(wasm);
   const usesSleep = WebAssembly.Module.imports(module).some((i) => i.module === "env" && i.name === "Sleep");
+  // GLUT yazı tipleri (~110 KB) yalnız program yazı fonksiyonu kullanıyorsa yüklenir
+  const usesText = WebAssembly.Module.imports(module).some((i) => i.module === "env" && (TEXT_FUNCTIONS as readonly string[]).includes(i.name));
+  if (legacy && usesText) Object.assign(env_, legacy.textImports(await import("./glutFontData")));
   // Taklit edilmeyen bir fonksiyon çağrılırsa açık hata ver (bağlama başarısız olmasın).
   for (const imp of WebAssembly.Module.imports(module)) {
     if (imp.module === "env" && !(imp.name in env_)) {

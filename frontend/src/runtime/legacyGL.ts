@@ -6,6 +6,7 @@
 import { GL, type Segment, type Vertex, primitiveToGeometry, stippleDistances, thickSegment } from "./geometry";
 import { type Lighting, type Material, type Vec4, createLighting, shade } from "./lighting";
 import * as M from "./matrix";
+import { type FontData, glutTextImports } from "./glutText";
 import { type Primitive, cube, sphere, torus } from "./shapes";
 
 const C = {
@@ -19,6 +20,7 @@ const C = {
   EMISSION: 0x1600, SHININESS: 0x1601, AMBIENT_AND_DIFFUSE: 0x1602,
   LIGHT_MODEL_LOCAL_VIEWER: 0x0b51, LIGHT_MODEL_TWO_SIDE: 0x0b52, LIGHT_MODEL_AMBIENT: 0x0b53,
   COMPILE: 0x1300, COMPILE_AND_EXECUTE: 0x1301,
+  UNPACK_ALIGNMENT: 0x0cf5, CURRENT_RASTER_POSITION_VALID: 0x0b08,
 } as const;
 
 // aDist: glLineStipple için çizgi boyunca piksel uzaklığı (desenli çizgilerde köşeler NDC'de, w=1).
@@ -66,7 +68,7 @@ type Fn = (...args: never[]) => unknown;
 /** Display list'e kaydedilmeyen, her zaman hemen çalışan komutlar (OpenGL kuralı). */
 const IMMEDIATE = new Set([
   "glGenLists", "glNewList", "glEndList", "glDeleteLists", "glIsList", "glFlush", "glFinish", "glGetError",
-  "glGetString", "glGetIntegerv", "glReadBuffer", "glReadPixels",
+  "glGetString", "glGetIntegerv", "glReadBuffer", "glReadPixels", "glPixelStorei",
 ]);
 
 export class LegacyGL {
@@ -93,6 +95,9 @@ export class LegacyGL {
   private pointSize = 1;
   private polygonMode: number = GL.FILL;
   private viewport: [number, number, number, number];
+  /** Geçerli raster konumu (pencere koordinatı, derinlik 0..1) ve glRasterPos anındaki renk (OpenGL kuralı) */
+  private raster = { valid: true, x: 0, y: 0, z: 0, color: [1, 1, 1, 1] as Vec4 };
+  private unpackAlignment = 4;
   private begin: { mode: number; verts: Vertex[]; mv: M.Mat4; mvp: M.Mat4; nInv: M.Mat4 | null } | null = null;
   private strings = new Map<string, number>();
   private lists = new Map<number, Op[]>();
@@ -281,6 +286,108 @@ export class LegacyGL {
     this.draw(this.gl.TRIANGLES, verts, dist?.flatMap(([da, db]) => [da, da, db, db, da, db]));
   }
 
+  // ---- Raster konumu ve bitmap (glutBitmapCharacter bunları kullanır) ----
+  /** glRasterPos: nesne koordinatı köşe gibi dönüştürülür; görüş hacmi ya da kırpma düzlemi dışındaysa geçersiz. */
+  private setRasterPos(x: number, y: number, z: number, w: number) {
+    const mv = this.modelview;
+    const eye = M.transform(mv, x, y, z, w);
+    const [cx, cy, cz, cw] = M.transform(M.multiply(this.stacks[C.PROJECTION].at(-1)!, mv), x, y, z, w);
+    const inside = cw > 0 && Math.abs(cx) <= cw && Math.abs(cy) <= cw && Math.abs(cz) <= cw;
+    const clipped = this.clip.planes.some((p, i) => (this.clip.mask >> i) & 1 && p[0] * eye[0] + p[1] * eye[1] + p[2] * eye[2] + p[3] * eye[3] < 0);
+    if (!inside || clipped) {
+      this.raster = { ...this.raster, valid: false };
+      return;
+    }
+    const [vx, vy, vw, vh] = this.viewport;
+    let color = this.color;
+    if (this.lit) color = shade(this.light, eye, M.transformNormal(mv, ...this.normal));
+    this.raster = {
+      valid: true,
+      x: vx + ((cx / cw + 1) * vw) / 2,
+      y: vy + ((cy / cw + 1) * vh) / 2,
+      z: (cz / cw + 1) / 2,
+      color: [...color] as Vec4,
+    };
+  }
+
+  /**
+   * glBitmap: biti 1 olan her piksel raster rengiyle boyanır; sol alt köşe (floor(xr − xorig), floor(yr − yorig)).
+   * Bitmap parçaları viewport ile kırpılmaz (yalnız pencere ile), yüz ayıklamaya girmez; derinlik testine girer.
+   * Ardından raster konumu (xmove, ymove) kadar ilerler. Konum geçersizse hiçbir şey olmaz.
+   */
+  private bitmap(width: number, height: number, xorig: number, yorig: number, xmove: number, ymove: number, bits: ArrayLike<number>) {
+    const r = this.raster;
+    if (!r.valid) return;
+    const gl = this.gl;
+    const W = gl.drawingBufferWidth;
+    const H = gl.drawingBufferHeight;
+    const x0 = Math.floor(r.x - xorig);
+    const y0 = Math.floor(r.y - yorig);
+    const z = r.z * 2 - 1;
+    const verts: Vertex[] = [];
+    const nx = (px: number) => (px / W) * 2 - 1;
+    const ny = (py: number) => (py / H) * 2 - 1;
+    for (let j = 0; j < height; j++) {
+      // Satırdaki ardışık dolu pikseller tek dikdörtgen
+      for (let i = 0; i < width; ) {
+        if (!bits[j * width + i]) {
+          i++;
+          continue;
+        }
+        const start = i;
+        while (i < width && bits[j * width + i]) i++;
+        const [a, b, c, d] = [nx(x0 + start), nx(x0 + i), ny(y0 + j), ny(y0 + j + 1)];
+        for (const [px, py] of [[a, c], [b, c], [b, d], [a, c], [b, d], [a, d]]) verts.push([px, py, z, 1, ...r.color]);
+      }
+    }
+    if (verts.length) {
+      const culling = gl.isEnabled(gl.CULL_FACE);
+      const mask = this.clip.mask;
+      if (culling) gl.disable(gl.CULL_FACE);
+      this.clip.mask = 0;
+      gl.viewport(0, 0, W, H);
+      this.draw(gl.TRIANGLES, verts);
+      gl.viewport(...this.viewport);
+      this.clip.mask = mask;
+      if (culling) gl.enable(gl.CULL_FACE);
+    }
+    this.raster = { ...r, x: r.x + xmove, y: r.y + ymove };
+  }
+
+  /** Bellekteki glBitmap verisi → piksel dizisi (GL_UNPACK_ALIGNMENT satır hizası, yüksek bit = sol). */
+  private readBitmap(ptr: number, width: number, height: number): Uint8Array {
+    const bits = new Uint8Array(Math.max(0, width * height));
+    if (!ptr || width <= 0 || height <= 0) return bits;
+    const a = this.unpackAlignment;
+    const rowBytes = Math.ceil(Math.ceil(width / 8) / a) * a;
+    const mem = new Uint8Array(this.o.memory().buffer, ptr, rowBytes * height);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) if (mem[y * rowBytes + (x >> 3)] & (0x80 >> (x & 7))) bits[y * width + x] = 1;
+    }
+    return bits;
+  }
+
+  /** GLUT yazı fonksiyonları (yazı tipi verisi yüklenince; bkz. program-worker). */
+  textImports(fonts: FontData) {
+    const e = (name: string, args: unknown[]) => this.exec(name, args);
+    return glutTextImports(fonts, {
+      bitmap: (w, h, xo, yo, xm, ym, bits) => e("glBitmap", [w, h, xo, yo, xm, ym, bits]),
+      lineStrip: (pts) => {
+        e("glBegin", [GL.LINE_STRIP]);
+        for (let i = 0; i + 1 < pts.length; i += 2) e("glVertex4f", [pts[i], pts[i + 1], 0, 1]);
+        e("glEnd", []);
+      },
+      translate: (x, y) => e("glTranslatef", [x, y, 0]),
+      bytes: (ptr) => {
+        const mem = new Uint8Array(this.o.memory().buffer);
+        let end = ptr;
+        while (mem[end]) end++;
+        return mem.slice(ptr, end);
+      },
+      warn: (m) => this.o.onWarning(m),
+    });
+  }
+
   // ---- Işık ve malzeme ----
   private materials(face: number): Material[] {
     return face === C.FRONT ? [this.light.front] : face === C.BACK ? [this.light.back] : [this.light.front, this.light.back];
@@ -452,6 +559,12 @@ export class LegacyGL {
         if (i >= 0 && i < 6) this.clip.planes[i] = [0, 1, 2, 3].map((j) => eq.reduce((s, e, k) => s + e * inv[j * 4 + k], 0));
       },
       glBlendFunc: (s: number, d: number) => gl.blendFunc(s, d), // sabit değerleri WebGL ile aynı
+      glRasterPos4f: (x: number, y: number, z: number, w: number) => this.setRasterPos(x, y, z, w),
+      glBitmap: (w: number, h: number, xo: number, yo: number, xm: number, ym: number, bits: ArrayLike<number>) =>
+        this.bitmap(w, h, xo, yo, xm, ym, bits),
+      glPixelStorei: (pname: number, value: number) => {
+        if (pname === C.UNPACK_ALIGNMENT && [1, 2, 4, 8].includes(value)) this.unpackAlignment = value;
+      },
 
       glLight: (light: number, pname: number, v: number[]) => this.setLight(light, pname, v),
       glLightModel: (pname: number, v: number[]) => this.lightModel(pname, v),
@@ -500,6 +613,7 @@ export class LegacyGL {
         ),
       glGetIntegerv: (pname: number, ptr: number) => {
         if (pname === C.VIEWPORT) new Int32Array(this.o.memory().buffer).set(this.viewport, ptr >> 2);
+        else if (pname === C.CURRENT_RASTER_POSITION_VALID) new Int32Array(this.o.memory().buffer)[ptr >> 2] = this.raster.valid ? 1 : 0;
       },
       glReadBuffer: () => {},
       glReadPixels: (x: number, y: number, w: number, h: number, format: number, _type: number, ptr: number) => {
@@ -524,7 +638,7 @@ export class LegacyGL {
         : pname === C.SPOT_DIRECTION ? 3 : 1;
     const imports: Record<string, Fn> = {};
     for (const name of Object.keys(this.ops)) {
-      if (!["glVertex4f", "glLight", "glLightModel", "glMaterial", "glLoadMatrix", "glMultMatrix"].includes(name)) imports[name] = x(name);
+      if (!["glVertex4f", "glLight", "glLightModel", "glMaterial", "glLoadMatrix", "glMultMatrix", "glRasterPos4f", "glBitmap"].includes(name)) imports[name] = x(name);
     }
     Object.assign(imports, {
       // Köşe çeşitleri
@@ -567,6 +681,25 @@ export class LegacyGL {
       glLoadMatrixd: (p: number) => e("glLoadMatrix", [this.f64(p, 16)]),
       glMultMatrixf: (p: number) => e("glMultMatrix", [this.f32(p, 16)]),
       glMultMatrixd: (p: number) => e("glMultMatrix", [this.f64(p, 16)]),
+      // Raster konumu (köşe gibi) ve bitmap (veri çağrı anında okunur: display list'e değer olarak kaydedilir)
+      glRasterPos2i: (a: number, b: number) => e("glRasterPos4f", [a, b, 0, 1]),
+      glRasterPos2s: (a: number, b: number) => e("glRasterPos4f", [a, b, 0, 1]),
+      glRasterPos2f: (a: number, b: number) => e("glRasterPos4f", [a, b, 0, 1]),
+      glRasterPos2d: (a: number, b: number) => e("glRasterPos4f", [a, b, 0, 1]),
+      glRasterPos3i: (a: number, b: number, c: number) => e("glRasterPos4f", [a, b, c, 1]),
+      glRasterPos3f: (a: number, b: number, c: number) => e("glRasterPos4f", [a, b, c, 1]),
+      glRasterPos3d: (a: number, b: number, c: number) => e("glRasterPos4f", [a, b, c, 1]),
+      glRasterPos4i: (a: number, b: number, c: number, d: number) => e("glRasterPos4f", [a, b, c, d]),
+      glRasterPos4f: (a: number, b: number, c: number, d: number) => e("glRasterPos4f", [a, b, c, d]),
+      glRasterPos4d: (a: number, b: number, c: number, d: number) => e("glRasterPos4f", [a, b, c, d]),
+      glRasterPos2iv: (p: number) => e("glRasterPos4f", v4(this.i32(p, 2))),
+      glRasterPos2fv: (p: number) => e("glRasterPos4f", v4(this.f32(p, 2))),
+      glRasterPos2dv: (p: number) => e("glRasterPos4f", v4(this.f64(p, 2))),
+      glRasterPos3iv: (p: number) => e("glRasterPos4f", v4(this.i32(p, 3))),
+      glRasterPos3fv: (p: number) => e("glRasterPos4f", v4(this.f32(p, 3))),
+      glRasterPos3dv: (p: number) => e("glRasterPos4f", v4(this.f64(p, 3))),
+      glBitmap: (w: number, h: number, xo: number, yo: number, xm: number, ym: number, p: number) =>
+        e("glBitmap", [w, h, xo, yo, xm, ym, this.readBitmap(p, w, h)]),
       // Desen ve kırpma (gösterge → değer)
       glPolygonStipple: (p: number) => {
         const b = new Uint8Array(this.o.memory().buffer, p, 128);

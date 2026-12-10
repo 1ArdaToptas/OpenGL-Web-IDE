@@ -138,7 +138,6 @@ const SPECIAL: [RegExp, string][] = [
   [/^aux(RGB|DIB)ImageLoad/, "resim yükleme (GLAUX) bu IDE'de yok; dokuyu kod içinde bir dizi olarak tanımlayın"],
   [/^auxDrawStr/, "ekrana yazı yazma (GLAUX) bu IDE'de yok"],
   [/^aux(Solid|Wire)(Teapot|Icosahedron|Dodecahedron)$/, "bu hazır şekil tarayıcı sürümünde yok; yerel modda çalışır"],
-  [/^glut(Bitmap|Stroke)/, "ekrana yazı yazma tarayıcı sürümünde henüz yok; yerel modda çalışır"],
 ];
 
 /** Bulunamayan bir fonksiyon için ne yapılacağı (web = tarayıcı modu). */

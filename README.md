@@ -56,7 +56,7 @@ Bu liste tarayıcı modunun (canlı site) başlık dosyalarından otomatik üret
 |---|---|---|---|
 | OpenGL 1.x (eski tarz) | `<GL/gl.h>` | Legacy | glBegin/glEnd, matris yığını, ışık, display list |
 | GLU | `<GL/glu.h>` | Legacy | kamera ve izdüşüm yardımcıları |
-| FreeGLUT / GLUT | `<GL/freeglut.h>`, `<GL/glut.h>` | Legacy | pencere, klavye, fare, zamanlayıcı, hazır şekiller |
+| FreeGLUT / GLUT | `<GL/freeglut.h>`, `<GL/glut.h>` | Legacy | pencere, klavye, fare, zamanlayıcı, hazır şekiller, ekrana yazı |
 | GLAUX (eski Microsoft) | `<GL/glaux.h>` | Legacy | GLUT üzerinden uyumluluk katmanı; eski ders kitabı örnekleri |
 | GLAD (modern OpenGL) | `<glad/gl.h>` | Modern | OpenGL 3.3 core: shader, VAO, VBO, EBO, doku |
 | GLFW | `<GLFW/glfw3.h>` | Modern | pencere ve girdi (while döngüsü) |
@@ -66,7 +66,7 @@ Bu liste tarayıcı modunun (canlı site) başlık dosyalarından otomatik üret
 
 Legacy ve Modern profil ayrıdır: proje oluştururken seçilir, ikisinin komutları aynı projede karıştırılmaz.
 
-### OpenGL 1.x — `<GL/gl.h>` (93 komut)
+### OpenGL 1.x — `<GL/gl.h>` (111 komut)
 
 - **Display list:** `glCallList`, `glDeleteLists`, `glEndList`, `glGenLists`, `glIsList`, `glNewList`
 - **Çizim:** `glBegin`, `glEdgeFlag`, `glEdgeFlagv`, `glEnd`, `glRectd`, `glRectf`, `glRectfv`, `glRecti`, `glVertex2d`, `glVertex2dv`, `glVertex2f`, `glVertex2fv`, `glVertex2i`, `glVertex2iv`, `glVertex2s`, `glVertex3d`, `glVertex3dv`, `glVertex3f`, `glVertex3fv`, `glVertex3i`, `glVertex3iv`, `glVertex4f`
@@ -76,6 +76,7 @@ Legacy ve Modern profil ayrıdır: proje oluştururken seçilir, ikisinin komutl
 - **Çizgi, nokta, çokgen:** `glCullFace`, `glFrontFace`, `glLineStipple`, `glLineWidth`, `glPointSize`, `glPolygonMode`, `glPolygonStipple`
 - **Kırpma, derinlik, karışım, açma/kapama:** `glBlendFunc`, `glClearDepth`, `glClipPlane`, `glDepthFunc`, `glDisable`, `glEnable`
 - **Ekran ve sorgu:** `glClear`, `glFinish`, `glFlush`, `glGetError`, `glGetIntegerv`, `glGetString`, `glReadBuffer`, `glReadPixels`, `glViewport`
+- **Raster konumu ve bitmap (ekrana yazı):** `glBitmap`, `glPixelStorei`, `glRasterPos2d`, `glRasterPos2dv`, `glRasterPos2f`, `glRasterPos2fv`, `glRasterPos2i`, `glRasterPos2iv`, `glRasterPos2s`, `glRasterPos3d`, `glRasterPos3dv`, `glRasterPos3f`, `glRasterPos3fv`, `glRasterPos3i`, `glRasterPos3iv`, `glRasterPos4d`, `glRasterPos4f`, `glRasterPos4i`
 
 `glEnable`/`glDisable` ile açılabilenler: `GL_DEPTH_TEST`, `GL_BLEND`, `GL_CULL_FACE`, `GL_LIGHTING`, `GL_LIGHT0`–`GL_LIGHT7`, `GL_COLOR_MATERIAL`, `GL_NORMALIZE`, `GL_LINE_STIPPLE`, `GL_POLYGON_STIPPLE`, `GL_CLIP_PLANE0`–`GL_CLIP_PLANE5`.
 
@@ -83,12 +84,13 @@ Legacy ve Modern profil ayrıdır: proje oluştururken seçilir, ikisinin komutl
 
 `gluLookAt`, `gluOrtho2D`, `gluPerspective`
 
-### FreeGLUT / GLUT — `<GL/freeglut.h>`, `<GL/glut.h>` (29 komut)
+### FreeGLUT / GLUT — `<GL/freeglut.h>`, `<GL/glut.h>` (41 komut)
 
 - **Başlatma ve pencere:** `glutCreateWindow`, `glutGet`, `glutGetWindow`, `glutInit`, `glutInitContextProfile`, `glutInitContextVersion`, `glutInitDisplayMode`, `glutInitWindowPosition`, `glutInitWindowSize`, `glutSetOption`
 - **Geri çağırmalar:** `glutDisplayFunc`, `glutIdleFunc`, `glutKeyboardFunc`, `glutMotionFunc`, `glutMouseFunc`, `glutPassiveMotionFunc`, `glutReshapeFunc`, `glutSpecialFunc`, `glutTimerFunc`
 - **Döngü ve çizim:** `glutLeaveMainLoop`, `glutMainLoop`, `glutPostRedisplay`, `glutSwapBuffers`
 - **Hazır 3B şekiller:** `glutSolidCube`, `glutSolidSphere`, `glutSolidTorus`, `glutWireCube`, `glutWireSphere`, `glutWireTorus`
+- **Yazı (bitmap ve vektör):** `glutBitmapCharacter`, `glutBitmapHeight`, `glutBitmapLength`, `glutBitmapString`, `glutBitmapWidth`, `glutStrokeCharacter`, `glutStrokeHeight`, `glutStrokeLength`, `glutStrokeLengthf`, `glutStrokeString`, `glutStrokeWidth`, `glutStrokeWidthf`; yazı tipleri `GLUT_BITMAP_8_BY_13`, `GLUT_BITMAP_9_BY_15`, `GLUT_BITMAP_TIMES_ROMAN_10/24`, `GLUT_BITMAP_HELVETICA_10/12/18`, `GLUT_STROKE_ROMAN`, `GLUT_STROKE_MONO_ROMAN` (Türkçe ş, ğ, ı GLUT yazı tiplerinde yok)
 
 Klavye: harf/rakam ve Esc (27), Enter (13), Backspace (8), Tab (9), Delete (127) `glutKeyboardFunc`'a; ok tuşları, F1–F12, PageUp/PageDown, Home/End, Insert `glutSpecialFunc`'a (`GLUT_KEY_*`) gelir. Pencere boyutu verilmezse 300x300 (FreeGLUT gibi).
 
@@ -121,3 +123,9 @@ Modern profilin `while` döngüsü tarayıcının JSPI özelliğini kullanır (g
 ## Geliştirme
 
 Mimari, kararlar, görevler ve test planı: [docs/](docs/). Test komutları: [CLAUDE.md](CLAUDE.md).
+
+## Lisans
+
+[MIT](LICENSE) © 2026 Arda Toptaş. Canlı sitede dağıtılan üçüncü taraf yazılımların (LLVM/Clang derleyicisi, wasi-libc, React, Monaco, xterm.js, FreeGLUT yazı tipi verisi …) lisansları derlemede `LICENSES.txt` olarak üretilir; uygulamada araç çubuğundaki **©** düğmesiyle açılır. Yerel modun şablonundaki GLAD lisansı: [`templates/modern-glfw/third_party/glad/README.md`](templates/modern-glfw/third_party/glad/README.md).
+
+OpenGL® ve oval logo, Hewlett Packard Enterprise'ın ABD'de ve/veya diğer ülkelerde markası veya tescilli markasıdır; WebGL, Khronos Group Inc.'in markasıdır. Bu proje Hewlett Packard Enterprise veya Khronos Group ile bağlantılı değildir ve onlarca onaylanmamıştır. Uygulamanın logosu özgündür, resmî OpenGL logosu değildir.

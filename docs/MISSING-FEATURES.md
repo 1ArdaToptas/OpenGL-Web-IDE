@@ -9,7 +9,6 @@ bilinçli olarak dışarıda.
 | Eksik | ZIP'te kullanılıyor mu | Neden / durum | Yerel modda |
 |---|---|---|---|
 | FreeGLUT menüleri (`glutCreateMenu`, `glutAddMenuEntry`, `glutAttachMenu` … 17) | hayır | sayfada sağ tık menüsü ayrı tasarım ister | var |
-| Bitmap/stroke yazı (`glutBitmapCharacter`, `glutStrokeString` … 12) | hayır | yazı tipleri (font verisi) gömülmeli | var |
 | Joystick (2), game mode (4), overlay (7) | hayır | tarayıcıda karşılığı yok / gereksiz | var |
 | Pencere yönetimi (`glutFullScreen`, `glutSetCursor`, `glutPositionWindow`, çoklu pencere … 22) | hayır | sayfada tek tuval; tam ekran ve imleç eklenebilir | var |
 | Diğer 3B şekiller: çaydanlık, koni, yirmiyüzlü, onikiyüzlü, sekizyüzlü, dörtyüzlü, Sierpinski, silindir (glut*) | hayır | küre, küp, simit eklendi (ZIP kullanıyor); diğerleri FreeGLUT köşe verisi gerektirir | var |
@@ -23,6 +22,8 @@ bilinçli olarak dışarıda.
 | `Sleep()` GLUT geri çağırması içinde | hayır (ZIP'te yalnız `main` içinde) | geri çağırma JavaScript'ten çağrıldığı için askıya alınamaz; en çok 5 sn meşgul bekleme, ara kareler görünmez | var |
 | C++ istisnaları (`throw`) | hayır | `-fno-exceptions` (WASI); `throw` çağrılırsa açık hata | var |
 | Gerçek Safari | — | Mac'te denenmedi; Windows WebKit'te OffscreenCanvas yok (eksik özellik uyarısı çıkar) | — |
+
+Kapatıldı (2026-12-08): bitmap/stroke yazı (`glutBitmap*` 5, `glutStroke*` 7) + `glRasterPos*`, `glBitmap`, `glPixelStorei(GL_UNPACK_ALIGNMENT)`; 9 standart yazı tipi FreeGLUT 3.8.0'dan yakalandı (`scripts/glut-fonts`), örnek `yazi`, bitmap yazı gerçek FreeGLUT çıktısıyla piksel piksel aynı (web E2E). Ayrıntı: `TASKS.md`.
 
 ## Yerel mod
 

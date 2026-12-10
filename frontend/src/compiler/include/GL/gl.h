@@ -237,6 +237,29 @@ void glGetIntegerv(GLenum pname, GLint *params);
 void glReadBuffer(GLenum mode);
 void glReadPixels(GLint x, GLint y, GLsizei width, GLsizei height, GLenum format, GLenum type, GLvoid *pixels);
 
+/* Raster konumu ve bitmap (glutBitmapCharacter/glutBitmapString bunlarla çizer) */
+#define GL_UNPACK_ALIGNMENT 0x0CF5
+#define GL_PACK_ALIGNMENT 0x0D05
+#define GL_CURRENT_RASTER_POSITION_VALID 0x0B08
+void glRasterPos2i(GLint x, GLint y);
+void glRasterPos2s(GLshort x, GLshort y);
+void glRasterPos2f(GLfloat x, GLfloat y);
+void glRasterPos2d(GLdouble x, GLdouble y);
+void glRasterPos3i(GLint x, GLint y, GLint z);
+void glRasterPos3f(GLfloat x, GLfloat y, GLfloat z);
+void glRasterPos3d(GLdouble x, GLdouble y, GLdouble z);
+void glRasterPos4i(GLint x, GLint y, GLint z, GLint w);
+void glRasterPos4f(GLfloat x, GLfloat y, GLfloat z, GLfloat w);
+void glRasterPos4d(GLdouble x, GLdouble y, GLdouble z, GLdouble w);
+void glRasterPos2iv(const GLint *v);
+void glRasterPos2fv(const GLfloat *v);
+void glRasterPos2dv(const GLdouble *v);
+void glRasterPos3iv(const GLint *v);
+void glRasterPos3fv(const GLfloat *v);
+void glRasterPos3dv(const GLdouble *v);
+void glBitmap(GLsizei width, GLsizei height, GLfloat xorig, GLfloat yorig, GLfloat xmove, GLfloat ymove, const GLubyte *bitmap);
+void glPixelStorei(GLenum pname, GLint param);
+
 #ifdef __cplusplus
 }
 #endif

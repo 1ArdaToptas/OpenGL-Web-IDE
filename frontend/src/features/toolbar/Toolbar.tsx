@@ -95,6 +95,17 @@ export function Toolbar(p: ToolbarProps) {
             ?
           </button>
         )}
+        {/* Derlemede üretilir (vite-plugins.mjs → thirdPartyLicenses): MIT lisansı, marka bildirimi, üçüncü taraf lisanslar */}
+        <a
+          href={`${import.meta.env.BASE_URL}LICENSES.txt`}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Lisanslar ve marka bildirimi"
+          title="Lisanslar ve marka bildirimi"
+          className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded border border-border bg-bg text-fg-muted hover:border-border-strong hover:text-fg"
+        >
+          ©
+        </a>
         <select
           aria-label="Yapılandırma"
           className={`${select} shrink-0`}

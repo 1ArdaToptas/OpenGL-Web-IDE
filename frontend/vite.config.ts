@@ -2,13 +2,13 @@
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
-import { assetManifest, cspMeta, monacoDompurify } from "./vite-plugins.mjs";
+import { assetManifest, cspMeta, monacoDompurify, thirdPartyLicenses } from "./vite-plugins.mjs";
 
 const BACKEND = "127.0.0.1:8765";
 
 // Geliştirmede /api ve /ws backend'e aktarılır; backend `--dev-origin http://127.0.0.1:5173` ile başlatılmalı.
 export default defineConfig({
-  plugins: [react(), tailwindcss(), monacoDompurify(), assetManifest(), cspMeta()],
+  plugins: [react(), tailwindcss(), monacoDompurify(), assetManifest(), cspMeta(), thirdPartyLicenses()],
   server: {
     host: "127.0.0.1",
     port: 5173,
@@ -19,7 +19,7 @@ export default defineConfig({
       "/ws": { target: `ws://${BACKEND}`, ws: true },
     },
   },
-  build: { outDir: "dist", chunkSizeWarningLimit: 5000 },
+  build: { outDir: "dist", chunkSizeWarningLimit: 5000, license: { fileName: ".vite/licenses.json" } }, // → dist/LICENSES.txt (thirdPartyLicenses)
   // Derleyici (clang WASM) kaynaklarını import.meta.url ile bulur: ön paketlenirse yollar bozulur.
   optimizeDeps: { exclude: ["@yowasp/clang"] },
   worker: { format: "es" },
