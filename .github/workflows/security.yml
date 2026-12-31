@@ -1,0 +1,104 @@
+# Otomatik güvenlik taramaları. README'deki "Güvenlik taraması" rozeti bu iş akışının main dalındaki gerçek sonucudur.
+# Hiçbir adımda continue-on-error yok: bir tarama bulgu verirse iş akışı kırmızı olur.
+# Yayını (pages.yml) durdurmaz; ayrı çalışır.
+name: Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 5 * * 1" # her pazartesi 05:17 UTC: kod değişmese de yeni açıklanan zafiyetler görülsün
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  npm-audit:
+    name: npm audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        dir: [frontend, spikes/browser]
+    defaults:
+      run:
+        working-directory: ${{ matrix.dir }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Kilit dosyasındaki bütün bağımlılıklar (geliştirme dahil); kurulum yapılmaz. Her önem derecesi hata sayılır.
+      - run: npm audit --package-lock-only
+
+  pip-audit:
+    name: pip-audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # Python tarafında kilit dosyası yok: o gün kurulacak sürümler denetlenir
+      - run: python -m pip install --upgrade pip
+      - run: python -m pip install ".[dev,stream]" "pip-audit==2.10.1"
+      - run: python -m pip_audit
+
+  bandit:
+    name: Python statik analizi (Bandit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install "bandit==1.9.4"
+      # Atlanan iki kural yalnız "subprocess kullanılıyor" bilgisidir (B404, B603); derleyiciyi başlatmak motorun işi.
+      # shell=True kullanımını yakalayan B602 ve geri kalan bütün kurallar açık.
+      - run: bandit -r backend engine --skip B404,B603
+
+  secrets:
+    name: Gizli anahtar taraması (Gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      VERSION: 8.30.1
+      SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # bütün Git geçmişi taranır
+          persist-credentials: false
+      - name: Gitleaks'i indir ve özetini doğrula
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/gitleaks.tar.gz" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz"
+          echo "${SHA256}  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum --check --strict
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+      - run: '"$RUNNER_TEMP/gitleaks" git --redact --no-banner --verbose .'
+
+  dependency-review:
+    name: Yeni bağımlılık incelemesi
+    if: github.event_name == 'pull_request' # yalnız PR'da karşılaştıracak iki sürüm var
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@v4

@@ -25,9 +25,17 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/1ArdaToptas/OpenGL-Web-IDE/actions/workflows/security.yml"><img alt="Güvenlik taraması iş akışının durumu" src="https://github.com/1ArdaToptas/OpenGL-Web-IDE/actions/workflows/security.yml/badge.svg?branch=main"></a>
+  <a href="SECURITY.md"><img alt="Güvenlik politikası" src="https://img.shields.io/badge/g%C3%BCvenlik-politika-informational"></a>
+  <a href="docs/SECURITY-AUDIT.md"><img alt="Son proje içi güvenlik denetimi: 6 Aralık 2026" src="https://img.shields.io/badge/proje%20i%C3%A7i%20denetim-2026--12--06-informational"></a>
+  <a href="https://1ardatoptas.github.io/OpenGL-Web-IDE/"><img alt="Canlı site HTTPS ile sunulur" src="https://img.shields.io/badge/canl%C4%B1%20site-HTTPS-informational"></a>
+</p>
+
+<p align="center">
   🌐 <a href="https://1ardatoptas.github.io/OpenGL-Web-IDE/"><strong>Uygulamayı aç</strong></a> ·
   🚀 <a href="#-hızlı-başlangıç">Hızlı başlangıç</a> ·
   📚 <a href="#-desteklenen-kütüphaneler">Desteklenen komutlar</a> ·
+  🔐 <a href="#-güvenlik">Güvenlik</a> ·
   🐞 <a href="https://github.com/1ArdaToptas/OpenGL-Web-IDE/issues">Hata bildir</a>
 </p>
 
@@ -263,10 +271,51 @@ cd frontend; npm install; npm run dev
 
 Mimari, kararlar (ADR) ve test planı [docs/](docs/) klasöründe; ayrıntılı komutlar [CLAUDE.md](CLAUDE.md)'de.
 
+## 🔐 Güvenlik
+
+### Güvenlik yaklaşımı
+
+İki çalışma biçiminin güvenlik sınırı farklıdır:
+
+- 🌐 **Tarayıcı Modu:** Sunucu yoktur. Kod senin sekmende, tarayıcının WebAssembly ve Worker yalıtımı içinde derlenip çalışır; projeler yalnız tarayıcında saklanır.
+- 🖥️ **Yerel Mod:** Programlar bilgisayarında gerçek süreç olarak çalışır. Servis dışarıya kapalıdır, süreçler sınırlıdır; ama bu **tam bir sanal alan değildir**. Program dosyalarını okuyabilir ve ağa çıkabilir: yalnız güvendiğin kodu çalıştır.
+
+### Uygulanan güvenlik kontrolleri
+
+| Kontrol | 🌐 Tarayıcı | 🖥️ Yerel |
+|---|---|---|
+| Oturum belirteci (token) | gerekmez, sunucu yok | API ve WebSocket'te zorunlu |
+| `Origin` ve `Host` doğrulaması | gerekmez | izin listesi |
+| Ağ erişimi | – | servis yalnız `127.0.0.1` dinler |
+| Dosya yolu doğrulaması | gerekmez, diske erişmez | çalışma alanı dışı ve sembolik bağlar reddedilir |
+| Komut enjeksiyonu | komut çalıştırmaz | argüman listesi, `shell=False`, izinli ayarlar |
+| Bellek / çıktı sınırı | 1 GiB / 1 MB | 1 GiB / 1 MB, en çok 4 süreç |
+| Zaman aşımı ve durdurma | 300 sn; Worker sonlandırılır | 300 sn; süreç ağacı kapatılır |
+| İçerik Güvenlik Politikası (CSP) | `<meta>` ile | yanıt başlığıyla |
+
+Bağımlılıklar (`npm audit`, `pip-audit`), Python kodu (Bandit) ve Git geçmişindeki gizli anahtarlar (Gitleaks) her push'ta, PR'da ve haftada bir [otomatik taranır](https://github.com/1ArdaToptas/OpenGL-Web-IDE/actions/workflows/security.yml). Sonuç, sayfanın başındaki **Security** rozetinde görünür.
+
+### Güvenlik denetimleri
+
+Denetimler proje içinde yapıldı; bağımsız bir kuruluşun onayı veya sertifikası değildir.
+
+- 📋 [Güvenlik denetimi](docs/SECURITY-AUDIT.md) (6 Aralık 2026): bulgular ve düzeltmeler
+- 🧭 [Güvenlik gözden geçirmesi](docs/SECURITY-REVIEW.md) (15 Kasım 2026): tehdit modeli
+- 🧪 [Test sonuçları](docs/TEST-RESULTS.md) (6 Aralık 2026)
+
+### Bilinen riskler
+
+Henüz giderilmemiş riskler var ve açıkça listeleniyor: [docs/REMAINING-RISKS.md](docs/REMAINING-RISKS.md). Yerel moddaki dosya okuma ve ağ erişimi gibi önceden kabul edilenler [gözden geçirmede](docs/SECURITY-REVIEW.md#kabul-edilen--açık-riskler).
+
+### Güvenlik bildirimi
+
+Güvenlik açığı bulduysan ayrıntıları **herkese açık Issues'ta paylaşma**. Özel bildirim adımları: [SECURITY.md](SECURITY.md).
+
 ## 🤝 Katkıda bulun
 
 Hata bildirimleri, örnek önerileri ve katkılar memnuniyetle karşılanır.
 
+- 🔐 Güvenlik açıkları için Issues yerine [SECURITY.md](SECURITY.md)'deki yolu izle.
 - 🐞 Hata bildirirken kodu ve hangi tarayıcıyı kullandığını yaz; mümkünse hatayı tekrar üreten en kısa programı ekle.
 - 🧭 Legacy ve Modern profilleri ayrı tut; aynı projede karıştırma.
 - 🧪 Yeni özellik veya düzeltmeyle birlikte testini de ekle.
