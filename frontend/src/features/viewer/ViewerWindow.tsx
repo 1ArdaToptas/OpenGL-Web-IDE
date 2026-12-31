@@ -133,7 +133,7 @@ export function ViewerWindow({ win, host, home, title, theme, onDock }: ViewerWi
   }
 
   const btn =
-    "grid h-8 w-8 cursor-pointer place-items-center rounded text-fg-muted hover:bg-surface-2 hover:text-fg aria-pressed:text-fg";
+    "ui-btn grid h-8 w-8 cursor-pointer place-items-center rounded text-fg-muted hover:bg-surface-2 hover:text-fg aria-pressed:text-fg";
 
   const controls = (
     <div role="toolbar" aria-label="Görüntü penceresi denetimleri" className="flex items-center gap-1">
@@ -177,12 +177,12 @@ export function ViewerWindow({ win, host, home, title, theme, onDock }: ViewerWi
       className={
         win
           ? "flex h-full flex-col bg-bg text-fg"
-          : `fixed z-40 flex flex-col rounded border border-border-strong bg-bg text-fg shadow-lg ${
+          : `ui-window fixed z-40 flex flex-col rounded border border-border-strong bg-bg text-fg shadow-lg ${
               maximized ? "inset-2" : minimized ? "right-2 bottom-8 w-72" : "inset-x-[8%] top-[8%] bottom-[10%]"
             }`
       }
     >
-      <header className="flex h-10 shrink-0 items-center gap-2 border-b border-border bg-surface px-3">
+      <header className="ui-titlebar flex h-10 shrink-0 items-center gap-2 border-b border-border bg-surface px-3">
         <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">{title}</span>
         {controls}
       </header>

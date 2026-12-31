@@ -7,7 +7,7 @@ const memory = () => {
 };
 
 describe("temalar", () => {
-  it("sekiz tema; Türkçe adları ve açık/koyu bilgisiyle", () => {
+  it("on bir tema; Türkçe adları ve açık/koyu bilgisiyle", () => {
     expect(THEMES.map((t) => [t.id, t.label, t.dark])).toEqual([
       ["standart", "Standart (koyu)", true],
       ["sakura", "Sakura (toz pembe)", false],
@@ -17,6 +17,9 @@ describe("temalar", () => {
       ["matrix", "Koyu yeşil", true],
       ["valve", "Endüstri", true],
       ["lila", "Lila", false],
+      ["yakut", "Yakut", true],
+      ["lagun", "Lagün", true],
+      ["win98", "Windows 98 Klasik", false],
     ]);
     // Seçicide küçük önizleme: zemin, panel, vurgu
     expect(THEMES.find((t) => t.id === "matrix")!.preview).toEqual(["#020a04", "#1d6b37", "#00e63b"]);
@@ -45,6 +48,15 @@ describe("temalar", () => {
     expect(st.getPropertyValue("--color-bg")).toBe("#dfecdb");
     expect(st.colorScheme).toBe("light");
     expect(monacoTheme("orman")).toBe("oglide-orman");
+  });
+
+  it("Windows 98'in kabartma değişkenleri başka temaya geçince silinir", () => {
+    const st = document.documentElement.style;
+    applyTheme("win98");
+    expect(st.getPropertyValue("--w98-face")).toBe("#c0c0c0");
+    applyTheme("lagun");
+    expect(st.getPropertyValue("--w98-face")).toBe("");
+    expect(st.getPropertyValue("--color-bg")).toBe("#06262f");
   });
 
   it("sayfanın renk değişkenleri data-theme ile, editör kendi temasıyla değişir", () => {

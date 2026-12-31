@@ -95,7 +95,7 @@ int main(int argc, char **argv)
 | 🖼️ **Görüntü paneli** | Program IDE içinde çalışır; **Ayrı pencerede aç** ile programın kendi pencere boyutunda ayrı bir pencereye alınır, tam ekran yapılabilir |
 | 🎓 **Hazır örnekler** | 18 örnek: Ders 1–8, ışık ve malzeme, doku, ekrana yazı, display list, GLAUX, shader'lı küp … |
 | 🔤 **Ekrana yazı ve doku** | `glutBitmapString`, `glutStrokeString` (gerçek FreeGLUT yazı tipleri), `glTexImage2D`, `glTexEnv`, PPM dosyasından doku |
-| 🎨 **8 tema** | Standart, Sakura, Standart açık, Orman, Gökyüzü, Koyu yeşil, Endüstri, Lila; okunabilirlik (WCAG AA) testle ölçülür |
+| 🎨 **11 tema** | Standart, Sakura, Standart açık, Orman, Gökyüzü, Koyu yeşil, Endüstri, Lila, Yakut, Lagün, Windows 98 Klasik; okunabilirlik (WCAG AA) testle ölçülür |
 | 📴 **Çevrimdışı** | Service worker önbelleği: bir kez açıldıktan sonra internetsiz açılır, derler, çalıştırır |
 | 🛡️ **Güvenli sınırlar** | Sonsuz döngü ve sonsuz `printf` sekmeyi kilitlemez: çıktı ve bellek sınırlı, **Durdur** anında çalışır |
 

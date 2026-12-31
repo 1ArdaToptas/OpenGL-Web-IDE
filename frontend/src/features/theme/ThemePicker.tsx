@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { THEMES, type ThemeId } from "./theme";
 
-const LIST_W = 224;
+const LIST_W = 232;
 
 const Swatches = ({ colors }: { colors: readonly string[] }) => (
   <span className="flex shrink-0 overflow-hidden rounded border border-border-strong" aria-hidden="true">
@@ -66,7 +66,7 @@ export function ThemePicker({ value, onChange }: { value: ThemeId; onChange: (id
             show();
           }
         }}
-        className="inline-flex h-8 cursor-pointer items-center gap-2 rounded border border-border bg-bg px-2 text-fg hover:border-border-strong"
+        className="ui-btn inline-flex h-8 cursor-pointer items-center gap-2 rounded border border-border bg-bg px-2 text-fg hover:border-border-strong"
       >
         <Swatches colors={current.preview} />
         <span className="hidden whitespace-nowrap lg:inline">{current.label}</span>
@@ -89,8 +89,8 @@ export function ThemePicker({ value, onChange }: { value: ThemeId; onChange: (id
             else return;
             e.preventDefault();
           }}
-          style={{ left: at.left, top: at.top, width: Math.min(LIST_W, window.innerWidth - 16) }}
-          className="glow fixed z-50 rounded-md border border-border-strong bg-surface p-1 shadow-lg outline-none"
+          style={{ left: at.left, top: at.top, width: Math.min(LIST_W, window.innerWidth - 16), maxHeight: window.innerHeight - at.top - 8 }}
+          className="ui-menu glow fixed z-50 overflow-y-auto rounded-md border border-border-strong bg-surface p-1 shadow-lg outline-none"
         >
           {THEMES.map((t, i) => (
             <div
@@ -98,13 +98,15 @@ export function ThemePicker({ value, onChange }: { value: ThemeId; onChange: (id
               id={`${listId}-${i}`}
               role="option"
               aria-selected={t.id === value}
+              data-active={i === active || undefined}
+              ref={i === active ? (el) => el?.scrollIntoView?.({ block: "nearest" }) : undefined}
               onPointerEnter={() => setActive(i)}
               onClick={() => choose(t.id)}
-              className={`flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-fg ${i === active ? "bg-surface-2" : ""}`}
+              className={`ui-option flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-fg ${i === active ? "bg-surface-2" : ""}`}
             >
               <Swatches colors={t.preview} />
               <span className="flex-1">{t.label}</span>
-              <span className="w-4 text-accent" aria-hidden="true">
+              <span className="w-4 text-accent-fg" aria-hidden="true">
                 {t.id === value ? "✓" : ""}
               </span>
             </div>

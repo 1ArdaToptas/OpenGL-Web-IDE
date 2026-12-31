@@ -21,6 +21,8 @@ export interface UiTokens {
   scrim: string; // pencere (modal) arkası karartma
   scrollbar: string; // kaydırma çubuğu tutamacı
   glow: string; // vurgu düğmelerinin hafif parlaması (box-shadow) — çoğu temada yok
+  success?: string; // başarı metni/işareti; verilmezse accent (accent'i yeşil olmayan yeni temalar ayırır)
+  accentFg?: string; // panel üstünde vurgu renkli yazı; verilmezse accent
 }
 
 export interface Palette {
@@ -31,6 +33,10 @@ export interface Palette {
   /** Monaco belirteç renkleri (# olmadan) */
   syntax: Record<"function" | "keyword" | "control" | "type" | "constant" | "number" | "string" | "comment" | "identifier" | "delimiter", string>;
   terminal: Record<string, string>;
+  /** Monaco'nun menü, öneri ve arama kutularındaki seçili satır; verilirse bu kutular tamamen temaya boyanır */
+  widgets?: { selection: string; onSelection: string };
+  /** Yalnız bu temanın biçim değişkenleri (ör. Windows 98 kabartmaları); index.css'teki kurallar kullanır */
+  skin?: Record<`--${string}`, string>;
 }
 
 const ansi = (o: { red: string; green: string; yellow: string; blue: string; magenta: string; cyan: string; white: string }) => ({
@@ -189,6 +195,79 @@ export const PALETTES = {
       ...ansi({ red: "#9c1530", green: "#2e6b2e", yellow: "#733f00", blue: "#1f4a94", magenta: "#6b2fa8", cyan: "#0f6666", white: "#563f74" }),
     },
   },
+  yakut: {
+    label: "Yakut",
+    dark: true,
+    ui: {
+      bg: "#1c070d", surface: "#2a0d16", surface2: "#3d1521", border: "#5a2231", borderStrong: "#8a3a4f",
+      fg: "#f7eeee", fgMuted: "#cfb6bc", accent: "#d11a48", onAccent: "#ffffff", danger: "#ff8552", onDanger: "#1c070d",
+      warning: "#ffd24a", info: "#ffb3c7", ring: "#ff6f8f", stage: "#120408", scrim: "rgb(12 2 5 / 0.68)",
+      scrollbar: "#8a3a4f", glow: "0 1px 8px rgb(209 26 72 / 0.28)", success: "#7fdca4", accentFg: "#ff8ba5",
+    },
+    editor: { bg: "#1f0910", fg: "#f7eeee", lineHighlight: "#2d0f19", lineNumber: "#a3707e", selection: "#5e2236", cursor: "#ff6f8f" },
+    syntax: {
+      function: "FFD9A0", keyword: "FF7F9E", control: "FF9E7A", type: "F2B5D4", constant: "D9B3FF", number: "FFC48A",
+      string: "B8E0A8", comment: "AE8790", identifier: "F7EEEE", delimiter: "D9BFC4",
+    },
+    terminal: {
+      background: "#1c070d", foreground: "#f7eeee", cursor: "#ff6f8f", selectionBackground: "#5e2236", black: "#1c070d",
+      scrollbarSliderBackground: "#8a3a4f88", scrollbarSliderHoverBackground: "#8a3a4fcc", scrollbarSliderActiveBackground: "#8a3a4f",
+      ...ansi({ red: "#ff8552", green: "#7fdca4", yellow: "#ffd24a", blue: "#a9c4ff", magenta: "#ffb3c7", cyan: "#8fdcd8", white: "#f7eeee" }),
+    },
+    widgets: { selection: "#5e2236", onSelection: "#ffffff" },
+    skin: { "--control-accent": "#ff6f8f" },
+  },
+  lagun: {
+    label: "Lagün",
+    dark: true,
+    ui: {
+      bg: "#06262f", surface: "#0b3640", surface2: "#124a55", border: "#1f5f6b", borderStrong: "#3a8591",
+      fg: "#f2fbfb", fgMuted: "#b3cdd0", accent: "#2dd4bf", onAccent: "#042127", danger: "#ff9494", onDanger: "#06262f",
+      warning: "#ffd479", info: "#8fd8ff", ring: "#4fe3d2", stage: "#031a21", scrim: "rgb(2 18 23 / 0.62)",
+      scrollbar: "#3a8591", glow: "none", success: "#a3f0c4", accentFg: "#4fe3d2",
+    },
+    editor: { bg: "#052029", fg: "#f2fbfb", lineHighlight: "#0a2f3a", lineNumber: "#6f9da3", selection: "#17525f", cursor: "#4fe3d2" },
+    syntax: {
+      function: "F9E2A0", keyword: "4FD8E8", control: "BDADFF", type: "5EEAD4", constant: "8FC7FF", number: "A8F0C0",
+      string: "FFC09A", comment: "7FA6AA", identifier: "EAF7F7", delimiter: "A9C8CC",
+    },
+    terminal: {
+      background: "#06262f", foreground: "#f2fbfb", cursor: "#4fe3d2", selectionBackground: "#17525f", black: "#06262f",
+      scrollbarSliderBackground: "#3a859188", scrollbarSliderHoverBackground: "#3a8591cc", scrollbarSliderActiveBackground: "#3a8591",
+      ...ansi({ red: "#ff9494", green: "#a3f0c4", yellow: "#ffd479", blue: "#8fc7ff", magenta: "#d3b8ff", cyan: "#4fe3d2", white: "#f2fbfb" }),
+    },
+    widgets: { selection: "#17525f", onSelection: "#ffffff" },
+    skin: { "--control-accent": "#2dd4bf" },
+  },
+  win98: {
+    label: "Windows 98 Klasik",
+    dark: false,
+    ui: {
+      bg: "#c0c0c0", surface: "#cccccc", surface2: "#dadada", border: "#a0a0a0", borderStrong: "#808080",
+      fg: "#000000", fgMuted: "#404040", accent: "#000080", onAccent: "#ffffff", danger: "#900000", onDanger: "#ffffff",
+      warning: "#663d00", info: "#000080", ring: "#000000", stage: "#008080", scrim: "rgb(0 0 0 / 0.35)",
+      scrollbar: "#808080", glow: "none", success: "#005500",
+    },
+    editor: { bg: "#ffffff", fg: "#000000", lineHighlight: "#f0f0f0", lineNumber: "#606060", selection: "#a6c8f5", cursor: "#000000" },
+    syntax: {
+      function: "795E26", keyword: "0000FF", control: "800080", type: "006080", constant: "8B0057", number: "007038",
+      string: "A31515", comment: "007A00", identifier: "000000", delimiter: "303030",
+    },
+    // MS-DOS penceresi: siyah zemin, gri yazı
+    terminal: {
+      background: "#000000", foreground: "#c0c0c0", cursor: "#c0c0c0", selectionBackground: "#404080", black: "#000000",
+      scrollbarSliderBackground: "#c0c0c0", scrollbarSliderHoverBackground: "#c0c0c0", scrollbarSliderActiveBackground: "#c0c0c0",
+      ...ansi({ red: "#ff5555", green: "#55ff55", yellow: "#ffff55", blue: "#8c9cff", magenta: "#ff55ff", cyan: "#55ffff", white: "#ffffff" }),
+    },
+    widgets: { selection: "#000080", onSelection: "#ffffff" },
+    skin: {
+      "--control-accent": "#000080",
+      "--w98-face": "#c0c0c0", "--w98-light": "#ffffff", "--w98-soft": "#dfdfdf", "--w98-shadow": "#808080", "--w98-dark": "#000000",
+      "--w98-field": "#ffffff", "--w98-text": "#000000", "--w98-console": "#000000",
+      "--w98-title-from": "#000080", "--w98-title-to": "#1a6fc4", "--w98-title-text": "#ffffff",
+      "--w98-select": "#000080", "--w98-select-text": "#ffffff", "--w98-go": "#006400", "--w98-stop": "#900000",
+    },
+  },
 } satisfies Record<string, Palette>;
 
 export type ThemeId = keyof typeof PALETTES;
@@ -210,6 +289,6 @@ export function cssVariables(u: UiTokens): Record<string, string> {
     "--color-border-strong": u.borderStrong, "--color-fg": u.fg, "--color-fg-muted": u.fgMuted, "--color-accent": u.accent,
     "--color-on-accent": u.onAccent, "--color-danger": u.danger, "--color-on-danger": u.onDanger, "--color-warning": u.warning,
     "--color-info": u.info, "--color-ring": u.ring, "--color-stage": u.stage, "--color-scrim": u.scrim,
-    "--color-scrollbar": u.scrollbar, "--glow": u.glow,
+    "--color-scrollbar": u.scrollbar, "--glow": u.glow, "--color-success": u.success ?? u.accent, "--color-accent-fg": u.accentFg ?? u.accent,
   };
 }

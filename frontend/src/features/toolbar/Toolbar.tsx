@@ -28,15 +28,15 @@ const PROFILE_LABEL = { legacy: "Legacy · FreeGLUT", modern: "Modern · GLFW 3.
 const PHASE_LABEL = { idle: "Hazır", building: "Derleniyor…", running: "Çalışıyor…" } as const;
 
 const btn =
-  "inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded px-3 font-medium transition-colors duration-150 " +
+  "ui-btn inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded px-3 font-medium transition-colors duration-150 " +
   "disabled:cursor-not-allowed disabled:opacity-40";
-const select = "h-8 rounded border border-border bg-bg px-2 text-fg hover:border-border-strong";
+const select = "ui-field h-8 rounded border border-border bg-bg px-2 text-fg hover:border-border-strong";
 
 export function Toolbar(p: ToolbarProps) {
   return (
-    <header className="flex h-12 shrink-0 items-center gap-2 overflow-hidden border-b border-border bg-surface px-3">
+    <header className="ui-bar flex h-12 shrink-0 items-center gap-2 overflow-hidden border-b border-border bg-surface px-3">
       {/* Logo yazıyla aynı boyda (13 px yazının satır yüksekliği = 20 px); dar ekranda yalnız logo */}
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="ui-brand flex shrink-0 items-center gap-2">
         <img src={logo} alt="OpenGL" className="h-5 w-auto rounded-sm" draggable={false} />
         <h1 className="hidden font-mono text-[13px] leading-5 font-semibold tracking-tight whitespace-nowrap xl:block">
           OpenGL Web IDE
@@ -90,7 +90,7 @@ export function Toolbar(p: ToolbarProps) {
             title="Yardım: tanıtım turu"
             data-tour="help"
             onClick={p.onHelp}
-            className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded border border-border bg-bg font-semibold text-fg hover:border-border-strong"
+            className="ui-btn inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded border border-border bg-bg font-semibold text-fg hover:border-border-strong"
           >
             ?
           </button>
@@ -102,7 +102,7 @@ export function Toolbar(p: ToolbarProps) {
           rel="noopener noreferrer"
           aria-label="Lisanslar ve marka bildirimi"
           title="Lisanslar ve marka bildirimi"
-          className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded border border-border bg-bg text-fg-muted hover:border-border-strong hover:text-fg"
+          className="ui-btn inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded border border-border bg-bg text-fg-muted hover:border-border-strong hover:text-fg"
         >
           ©
         </a>
@@ -121,7 +121,7 @@ export function Toolbar(p: ToolbarProps) {
         </button>
         <button
           type="button"
-          className={`${btn} glow bg-accent text-on-accent hover:brightness-110`}
+          className={`${btn} ui-primary ui-go glow bg-accent text-on-accent hover:brightness-110`}
           data-tour="run"
           disabled={!p.flags.canRun}
           onClick={p.onRun}
@@ -131,7 +131,7 @@ export function Toolbar(p: ToolbarProps) {
         </button>
         <button
           type="button"
-          className={`${btn} bg-danger text-on-danger hover:brightness-110`}
+          className={`${btn} ui-stop bg-danger text-on-danger hover:brightness-110`}
           disabled={!p.flags.canStop}
           onClick={p.onStop}
         >

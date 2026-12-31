@@ -71,7 +71,7 @@ export function Splitter({
       aria-valuenow={Math.round(ratio)}
       tabIndex={0}
       title="Sürükleyerek boyutlandır · çift tık: yarı yarıya"
-      className="group relative h-1.5 shrink-0 cursor-row-resize touch-none bg-border outline-none hover:bg-accent focus-visible:bg-accent"
+      className="ui-splitter group relative h-1.5 shrink-0 cursor-row-resize touch-none bg-border outline-none hover:bg-accent focus-visible:bg-accent"
       onPointerDown={(e) => {
         if (e.button !== 0) return;
         dragging.current = true;

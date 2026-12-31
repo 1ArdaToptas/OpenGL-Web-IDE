@@ -1,6 +1,6 @@
-// Tanıtım turu ve 8 temalı tasarım sistemi — tarayıcı modu, backend yok.
+// Tanıtım turu ve 11 temalı tasarım sistemi — tarayıcı modu, backend yok.
 import { type Page, expect, test } from "@playwright/test";
-import { PALETTES, contrast } from "../src/features/theme/palettes";
+import { PALETTES, type Palette, contrast } from "../src/features/theme/palettes";
 
 const ALL = { tag: "@tum-tarayicilar" };
 const rgb = (hex: string) => {
@@ -109,7 +109,7 @@ test.describe("tanıtım turu", () => {
 test.describe("temalar", () => {
   test.beforeEach(({ page }) => skipTour(page));
 
-  test("8 tema tek tıkla seçilir: paneller, editör, terminal değişir; yazılan kod kaybolmaz; okunabilirlik yeterli", ALL, async ({ page }) => {
+  test("11 tema tek tıkla seçilir: paneller, editör, terminal değişir; yazılan kod kaybolmaz; okunabilirlik yeterli", ALL, async ({ page }) => {
     await openWeb(page);
     await page.getByRole("button", { name: "Yeni proje" }).click();
     const d = page.getByRole("dialog", { name: "Yeni proje" });
@@ -122,15 +122,19 @@ test.describe("temalar", () => {
 
     await page.getByRole("button", { name: /^Tema: / }).click();
     const list = page.getByRole("listbox", { name: "Temalar" });
-    await expect(list.getByRole("option")).toHaveCount(8);
-    await expect(list.locator("[data-swatch]")).toHaveCount(24); // her temada 3 renk önizlemesi
+    await expect(list.getByRole("option")).toHaveCount(11);
+    await expect(list.locator("[data-swatch]")).toHaveCount(33); // her temada 3 renk önizlemesi
     await page.keyboard.press("Escape");
 
-    for (const [id, p] of Object.entries(PALETTES)) {
+    // Tema değişince editör ve terminal yeniden oluşturulmaz: aynı DOM düğümleri kalır
+    await page.evaluate(() => {
+      for (const s of [".monaco-editor", ".xterm"]) (document.querySelector(s) as HTMLElement).dataset.ayniDugum = "1";
+    });
+    for (const [id, p] of Object.entries<Palette>(PALETTES)) {
       await pickTheme(page, p.label);
       await expect(page.locator("html")).toHaveAttribute("data-theme", id);
       await expect.poll(() => style(page, "body", "background-color")).toBe(rgb(p.ui.bg));
-      await expect.poll(() => style(page, "header", "background-color")).toBe(rgb(p.ui.surface));
+      await expect.poll(() => style(page, "header", "background-color")).toBe(rgb(p.skin?.["--w98-face"] ?? p.ui.surface));
       await expect.poll(() => style(page, ".monaco-editor .monaco-editor-background", "background-color")).toBe(rgb(p.editor.bg));
       await expect.poll(() => style(page, ".xterm-scrollable-element", "background-color")).toBe(rgb(p.terminal.background));
       // Okunabilirlik: gövde yazısı ve Çalıştır düğmesi (ekranda ölçülen renklerle)
@@ -144,6 +148,8 @@ test.describe("temalar", () => {
       await expect(list.getByRole("option", { name: p.label })).toHaveAttribute("aria-selected", "true");
       await page.keyboard.press("Escape");
     }
+    await expect(page.locator(".monaco-editor[data-ayni-dugum]")).toHaveCount(1);
+    await expect(page.locator(".xterm[data-ayni-dugum]")).toHaveCount(1);
     // Kaydedilmemiş değişiklik duruyor: sekmede işaret var ve metin başta
     await expect(page.getByText("kaydedilmedi").first()).toBeAttached(); // sekmede ve dosya ağacında
     await editorText(page).click();
@@ -151,8 +157,78 @@ test.describe("temalar", () => {
     await expect(editorText(page)).toContainText("kaydedilmemis-tema-testi");
 
     await page.reload();
-    await expect(page.getByRole("button", { name: "Tema: Lila" })).toBeVisible(); // son seçilen tema
-    await expect.poll(() => style(page, "body", "background-color")).toBe(rgb(PALETTES.lila.ui.bg));
+    await expect(page.getByRole("button", { name: "Tema: Windows 98 Klasik" })).toBeVisible(); // son seçilen tema
+    await expect.poll(() => style(page, "body", "background-color")).toBe(rgb(PALETTES.win98.ui.bg));
+  });
+
+  for (const id of ["yakut", "lagun", "win98"] as const) {
+    const p: Palette = PALETTES[id];
+    test(`${p.label}: pencere, bildirim, tur, sorunlar ve sözdizimi temaya uyar; dar ekranda taşma yok`, ALL, async ({ page }) => {
+      await openWeb(page);
+      await pickTheme(page, p.label);
+      const inTheme = (loc: ReturnType<Page["locator"]>) =>
+        expect.poll(() => loc.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(rgb(p.skin?.["--w98-face"] ?? p.ui.surface));
+
+      await page.getByRole("button", { name: "Yeni proje" }).click();
+      const d = page.getByRole("dialog", { name: "Yeni proje" });
+      await inTheme(d);
+      await d.getByLabel("Proje adı").fill(`t-${id}-${Date.now().toString(36)}`);
+      await d.getByRole("button", { name: "Oluştur" }).click();
+      await inTheme(page.getByRole("region", { name: "Bildirimler" }).locator("[data-kind=success]").first());
+
+      // Monaco: anahtar sözcük / yorum rengi paletten
+      await expect(page.locator(".monaco-editor").first()).toBeVisible();
+      await editorText(page).click();
+      await toTop(page);
+      await page.keyboard.insertText("/* yorum */ static int renk = 1;\n");
+      const token = (t: string) =>
+        page.evaluate((x) => {
+          const el = [...document.querySelectorAll(".monaco-editor .view-line span span")].find((e) => e.textContent?.trim() === x);
+          return el ? getComputedStyle(el).color : "";
+        }, t);
+      await expect.poll(() => token("static")).toBe(rgb(`#${p.syntax.keyword}`));
+      await expect.poll(() => token("1")).toBe(rgb(`#${p.syntax.number}`));
+
+      await page.getByRole("button", { name: "Projeyi sil" }).click();
+      await inTheme(page.getByRole("alertdialog"));
+      await page.keyboard.press("Escape");
+      await page.getByRole("button", { name: "Yardım: tanıtım turu" }).click();
+      await inTheme(tour(page));
+      await page.keyboard.press("Escape");
+
+      await page.setViewportSize({ width: 375, height: 740 });
+      await page.getByRole("button", { name: "Yeni proje" }).click();
+      const box = (await d.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(375);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+      await page.keyboard.press("Escape");
+
+      await page.reload();
+      await expect(page.getByRole("button", { name: `Tema: ${p.label}` })).toBeVisible();
+    });
+  }
+
+  test("Windows 98: düğmeler kabartmalı, basılınca içe çöker; başlık çubuğu mavi geçişli; başka temada iz kalmaz", ALL, async ({ page }) => {
+    await openWeb(page);
+    await pickTheme(page, "Windows 98 Klasik");
+    const btn = page.getByRole("button", { name: "Yeni proje" });
+    const shadow = () => btn.evaluate((el) => getComputedStyle(el).boxShadow);
+    const raised = await shadow();
+    expect(raised).toMatch(/^rgb\(0, 0, 0\) -1px -1px .*inset/); // sağ-alt koyu, sol-üst beyaz
+    expect(raised).toContain("rgb(255, 255, 255) 1px 1px");
+    const box = (await btn.boundingBox())!;
+    await page.mouse.move(box.x + 10, box.y + 10);
+    await page.mouse.down();
+    await expect.poll(shadow).toMatch(/^rgb\(0, 0, 0\) 1px 1px .*inset/);
+    await page.mouse.up();
+    const title = page.getByRole("dialog", { name: "Yeni proje" }).getByRole("heading");
+    expect(await title.evaluate((el) => getComputedStyle(el).backgroundImage)).toContain("rgb(0, 0, 128)");
+    await page.keyboard.press("Escape");
+
+    await pickTheme(page, "Standart (koyu)");
+    expect(await shadow()).toBe("none");
+    expect(await btn.evaluate((el) => getComputedStyle(el).borderTopLeftRadius)).not.toBe("0px");
   });
 
   test("mobil ekranda tema listesi ekrana sığar ve seçim çalışır", ALL, async ({ page }) => {

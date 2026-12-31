@@ -137,6 +137,25 @@ test("ayrı pencere aynı render oturumunu gösterir; yeniden çalıştırma gü
   await expect(page.getByRole("status")).toHaveText("Hazır");
 });
 
+test("tema değişince açık olan ayrı pencere de hemen değişir (Windows 98 başlık çubuğu dahil)", async ({ page, context }) => {
+  await openWeb(page);
+  const popupPromise = context.waitForEvent("page");
+  await page.getByRole("button", { name: "Ayrı pencerede aç" }).click();
+  const popup = await popupPromise;
+  await expect(popup.getByRole("toolbar", { name: "Görüntü penceresi denetimleri" })).toBeVisible();
+  const header = () => popup.locator("header").evaluate((el) => [document.documentElement.dataset.theme, getComputedStyle(el).backgroundColor, getComputedStyle(el).backgroundImage]);
+  const pick = async (label: string) => {
+    await page.getByRole("button", { name: /^Tema: / }).click();
+    await page.getByRole("option", { name: label }).click();
+  };
+  await pick("Windows 98 Klasik");
+  await expect.poll(header).toEqual(["win98", "rgb(0, 0, 128)", expect.stringContaining("linear-gradient")]);
+  await pick("Lagün");
+  await expect.poll(header).toEqual(["lagun", "rgb(11, 54, 64)", "none"]);
+  await pick("Yakut");
+  await expect.poll(header).toEqual(["yakut", "rgb(42, 13, 22)", "none"]);
+});
+
 test("ayrı pencere: oran korunarak ölçeklenir, büyütülür; tam ekran ve sekmeye geri al", async ({ page, context }) => {
   await openWeb(page);
   await createProject(page, uniqueName("olcek"));
@@ -310,9 +329,9 @@ test("kritik uyarı kapatılana dek kalır; tekrarlar yığılmaz; bağlantı d�
   await expect(toasts).toContainText("İnternet bağlantısı geri geldi");
 });
 
-const THEMES = ["Standart (koyu)", "Sakura (toz pembe)", "Standart açık", "Orman", "Gökyüzü", "Koyu yeşil", "Endüstri", "Lila"];
+const THEMES = ["Standart (koyu)", "Sakura (toz pembe)", "Standart açık", "Orman", "Gökyüzü", "Koyu yeşil", "Endüstri", "Lila", "Yakut", "Lagün", "Windows 98 Klasik"];
 
-test("bildirim ve onay penceresi 8 temada okunaklı (WCAG AA kontrast)", async ({ page }) => {
+test("bildirim ve onay penceresi bütün temalarda okunaklı (WCAG AA kontrast)", async ({ page }) => {
   await openWeb(page);
   await createProject(page, uniqueName("tema"));
   for (const theme of THEMES) {

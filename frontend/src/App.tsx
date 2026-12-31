@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { type Reveal, EditorPane } from "./features/editor/EditorPane";
 import { toMarkers } from "./features/editor/editorLogic";
@@ -130,7 +130,8 @@ function IdeApp({ token, deps: injected, mode = "local", canvasHost, downloads, 
   }, []);
   const [showNew, setShowNew] = useState(false);
   const [theme, setTheme] = useState<ThemeId>(loadTheme);
-  useEffect(() => {
+  // Düzen etkisi: ayrı pencere (alt bileşen) değişkenleri useEffect'te kopyalar; ondan önce uygulanmış olmalı
+  useLayoutEffect(() => {
     applyTheme(theme);
     saveTheme(theme);
   }, [theme]);
@@ -503,7 +504,7 @@ function IdeApp({ token, deps: injected, mode = "local", canvasHost, downloads, 
 
       <div className="flex min-h-0 flex-1">
         <aside className="flex w-60 shrink-0 flex-col border-r border-border bg-surface" aria-label="Dosyalar">
-          <div className="flex h-9 shrink-0 items-center justify-between border-b border-border px-3 text-fg-muted">
+          <div className="ui-titlebar flex h-9 shrink-0 items-center justify-between border-b border-border px-3 text-fg-muted">
             <span className="text-[12px] font-semibold tracking-wide uppercase">Dosyalar</span>
             {state.project && (
               <button
@@ -511,7 +512,7 @@ function IdeApp({ token, deps: injected, mode = "local", canvasHost, downloads, 
                 aria-label="Yeni dosya"
                 title="Yeni dosya"
                 onClick={() => setNewFile("src/")}
-                className="cursor-pointer rounded p-1 hover:bg-surface-2 hover:text-fg"
+                className="ui-btn cursor-pointer rounded p-1 hover:bg-surface-2 hover:text-fg"
               >
                 <Icon name="plus" />
               </button>
@@ -541,7 +542,7 @@ function IdeApp({ token, deps: injected, mode = "local", canvasHost, downloads, 
                   }
                 }}
                 aria-invalid={newFileError ? true : undefined}
-                className="h-7 w-full rounded border border-border bg-bg px-2 font-mono text-[12px]"
+                className="ui-field h-7 w-full rounded border border-border bg-bg px-2 font-mono text-[12px]"
               />
               {newFileError && (
                 <p role="alert" className="mt-1 text-[12px] text-danger">
@@ -553,7 +554,7 @@ function IdeApp({ token, deps: injected, mode = "local", canvasHost, downloads, 
               </p>
             </form>
           )}
-          <div className="min-h-0 flex-1 overflow-auto">
+          <div className="ui-well min-h-0 flex-1 overflow-auto">
             <FileTree
               entries={state.tree}
               active={state.active}
@@ -567,14 +568,15 @@ function IdeApp({ token, deps: injected, mode = "local", canvasHost, downloads, 
         <main ref={mainRef} className="flex min-w-0 flex-1 flex-col">
           {/* Kod ve çıktı oranı sürüklenebilir bölücüyle ayarlanır (varsayılan yarı yarıya) */}
           <div className="flex min-h-0 basis-0 flex-col" style={{ flexGrow: split }} data-testid="code-area">
-          <div className="flex h-9 shrink-0 overflow-x-auto border-b border-border bg-surface" aria-label="Açık dosyalar">
+          <div className="ui-tabs flex h-9 shrink-0 overflow-x-auto border-b border-border bg-surface" aria-label="Açık dosyalar">
             {state.tabs.map((t) => {
               const name = t.path.split("/").at(-1);
               const isActive = t.path === state.active;
               return (
                 <div
                   key={t.path}
-                  className={`flex items-center border-r border-border ${isActive ? "bg-bg text-fg" : "text-fg-muted"}`}
+                  data-active={isActive || undefined}
+                  className={`ui-tab flex items-center border-r border-border ${isActive ? "bg-bg text-fg" : "text-fg-muted"}`}
                 >
                   <button
                     type="button"
@@ -598,7 +600,7 @@ function IdeApp({ token, deps: injected, mode = "local", canvasHost, downloads, 
             })}
           </div>
 
-          <div className="min-h-0 flex-1">
+          <div className="ui-sunken min-h-0 flex-1">
             {activeTab ? (
               <EditorPane
                 path={activeTab.path}
@@ -632,7 +634,7 @@ function IdeApp({ token, deps: injected, mode = "local", canvasHost, downloads, 
             style={{ flexGrow: 100 - split }}
             data-testid="output-area"
           >
-            <div className="flex h-8 shrink-0 items-stretch bg-surface px-2">
+            <div className="ui-tabs flex h-8 shrink-0 items-stretch bg-surface px-2">
             <div role="tablist" aria-label="Alt panel" data-tour="output" className="flex gap-1">
               {(
                 [
@@ -647,7 +649,8 @@ function IdeApp({ token, deps: injected, mode = "local", canvasHost, downloads, 
                   role="tab"
                   aria-selected={bottom === id}
                   onClick={() => setBottom(id)}
-                  className={`cursor-pointer px-2 ${bottom === id ? "border-b-2 border-info text-fg" : "text-fg-muted"}`}
+                  data-active={bottom === id || undefined}
+                  className={`ui-tab cursor-pointer px-2 ${bottom === id ? "border-b-2 border-info text-fg" : "text-fg-muted"}`}
                 >
                   {label}
                 </button>
@@ -661,31 +664,31 @@ function IdeApp({ token, deps: injected, mode = "local", canvasHost, downloads, 
                 title={viewer ? "Görüntüyü sekmeye geri al" : "Ayrı pencerede aç"}
                 aria-pressed={!!viewer}
                 data-tour="viewer"
-                className="my-1 ml-auto flex cursor-pointer items-center gap-1.5 rounded px-2 text-fg-muted hover:bg-surface-2 hover:text-fg aria-pressed:bg-surface-2 aria-pressed:text-fg"
+                className="ui-btn my-1 ml-auto flex cursor-pointer items-center gap-1.5 rounded px-2 text-fg-muted hover:bg-surface-2 hover:text-fg aria-pressed:bg-surface-2 aria-pressed:text-fg"
               >
                 <Icon name={viewer ? "dockBack" : "popout"} />
                 <span className="hidden text-[12px] md:inline">{viewer ? "Sekmeye al" : "Ayrı pencere"}</span>
               </button>
             )}
             </div>
-            <div className="min-h-0 flex-1" hidden={bottom !== "terminal"}>
+            <div className="ui-sunken ui-console min-h-0 flex-1" hidden={bottom !== "terminal"}>
               <TerminalPane ref={term} theme={theme} />
             </div>
-            <div className="min-h-0 flex-1 overflow-auto" hidden={bottom !== "problems"}>
+            <div className="ui-well min-h-0 flex-1 overflow-auto" hidden={bottom !== "problems"}>
               <ProblemsList items={state.diagnostics} onGoto={gotoProblem} web={web} />
             </div>
             {/* Görüntü alanı hep bağlı kalır (gizlenir): çalışan programın tuvali sekme değişince kaybolmaz */}
-            <div className="flex min-h-0 flex-1 flex-col" hidden={bottom !== "video"}>
+            <div className="ui-sunken flex min-h-0 flex-1 flex-col" hidden={bottom !== "video"}>
               {viewer && (
                 <div className="flex flex-1 flex-col items-center justify-center gap-2 bg-stage p-4 text-center text-fg-muted">
                   <p>Görüntü {viewer.win ? "ayrı pencerede" : "genişletilmiş panelde"} gösteriliyor; program çalışmaya devam ediyor.</p>
                   <div className="flex gap-2">
                     {viewer.win && (
-                      <button type="button" onClick={() => viewer.win?.focus()} className="h-8 cursor-pointer rounded border border-border px-3 text-fg hover:bg-surface-2">
+                      <button type="button" onClick={() => viewer.win?.focus()} className="ui-btn h-8 cursor-pointer rounded border border-border px-3 text-fg hover:bg-surface-2">
                         Pencereyi öne getir
                       </button>
                     )}
-                    <button type="button" onClick={() => dockViewer(true)} className="h-8 cursor-pointer rounded border border-border px-3 text-fg hover:bg-surface-2">
+                    <button type="button" onClick={() => dockViewer(true)} className="ui-btn h-8 cursor-pointer rounded border border-border px-3 text-fg hover:bg-surface-2">
                       Sekmeye geri al
                     </button>
                   </div>
@@ -702,7 +705,7 @@ function IdeApp({ token, deps: injected, mode = "local", canvasHost, downloads, 
         </main>
       </div>
 
-      <footer className="flex h-6 shrink-0 items-center gap-4 border-t border-border bg-surface px-3 text-[12px] text-fg-muted">
+      <footer className="ui-statusbar flex h-6 shrink-0 items-center gap-4 border-t border-border bg-surface px-3 text-[12px] text-fg-muted">
         <span
           className={
             !state.project || state.connection === "connected"

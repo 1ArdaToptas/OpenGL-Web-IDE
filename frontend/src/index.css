@@ -20,6 +20,8 @@
   --color-stage: #000000;       /* OpenGL görüntü alanının çevresi */
   --color-scrim: rgb(0 0 0 / 0.6); /* pencere (modal) arkası */
   --color-scrollbar: #475569;
+  --color-success: #22c55e;     /* başarı bildirimi, "IDE'de var" */
+  --color-accent-fg: #22c55e;   /* panel üstünde vurgu renkli yazı */
 
   --font-sans: system-ui, "Segoe UI", Roboto, sans-serif;
   --font-mono: "Cascadia Code", "Cascadia Mono", Consolas, "Courier New", monospace;
@@ -68,7 +70,7 @@ body {
 .monaco-editor .oglide-linenum-warning { color: var(--color-warning) !important; font-weight: 700; }
 .monaco-editor .oglide-after-error { color: var(--color-danger); font-weight: 600; font-style: italic; }
 .monaco-editor .oglide-after-warning { color: var(--color-warning); font-weight: 600; font-style: italic; }
-.monaco-editor .oglide-inc-ok { color: var(--color-accent); font-style: italic; opacity: 0.85; }
+.monaco-editor .oglide-inc-ok { color: var(--color-success); font-style: italic; opacity: 0.85; }
 .monaco-editor .oglide-inc-partial { color: var(--color-warning); font-style: italic; }
 .monaco-editor .oglide-inc-missing { color: var(--color-danger); font-style: italic; font-weight: 600; }
 
@@ -94,6 +96,10 @@ input {
     border-color 120ms ease,
     color 120ms ease;
 }
+/* Seçim düğmeleri (radio): yalnız --control-accent veren temalarda; diğerlerinde tarayıcı varsayılanı */
+input {
+  accent-color: var(--control-accent, auto);
+}
 /* Kaydırma çubukları temaya uysun */
 * {
   scrollbar-color: var(--color-scrollbar) transparent;
@@ -117,3 +123,245 @@ input {
   background-color: transparent !important;
 }
 
+/* ---- Windows 98 Klasik: kabartma, başlık çubuğu, sekme ve kaydırma çubuğu biçimi ----
+   Renkler palettes.ts → win98.skin (--w98-*). ui-* sınıfları bileşenlerde yalnız kancadır; başka temada kuralı yoktur. */
+:root[data-theme="win98"] {
+  --font-sans: Tahoma, "MS Sans Serif", "Segoe UI", Verdana, sans-serif;
+  --w98-raised:
+    inset -1px -1px var(--w98-dark), inset 1px 1px var(--w98-light), inset -2px -2px var(--w98-shadow), inset 2px 2px var(--w98-soft);
+  --w98-pressed:
+    inset 1px 1px var(--w98-dark), inset -1px -1px var(--w98-light), inset 2px 2px var(--w98-shadow), inset -2px -2px var(--w98-soft);
+  --w98-edge-out: var(--w98-light) var(--w98-shadow) var(--w98-shadow) var(--w98-light);
+  --w98-edge-in: var(--w98-shadow) var(--w98-light) var(--w98-light) var(--w98-shadow);
+
+  &,
+  * {
+    border-radius: 0;
+    transition: none;
+    scrollbar-color: auto; /* standart özellik tanımlıysa ::-webkit-scrollbar biçimi yok sayılır */
+    scrollbar-width: auto;
+  }
+
+  /* Düğme: kabartmalı; basılınca içe çöker */
+  .ui-btn {
+    border: 0;
+    background: var(--w98-face);
+    color: var(--w98-text);
+    box-shadow: var(--w98-raised);
+    filter: none;
+    font-weight: 400;
+  }
+  .ui-btn:active:not(:disabled),
+  .ui-btn[aria-pressed="true"],
+  .ui-btn[aria-expanded="true"] {
+    box-shadow: var(--w98-pressed);
+  }
+  .ui-btn:active:not(:disabled) > * {
+    transform: translate(1px, 1px);
+  }
+  .ui-btn:hover:not(:disabled) {
+    background: var(--color-surface);
+  }
+  .ui-btn:focus-visible {
+    outline: 1px dotted var(--w98-text);
+    outline-offset: -5px;
+  }
+  .ui-btn:disabled {
+    opacity: 1;
+    color: var(--w98-shadow);
+    text-shadow: 1px 1px var(--w98-light);
+  }
+  .ui-bar .ui-btn {
+    padding-inline: 8px;
+  }
+  .ui-tabs > .ui-btn {
+    align-self: center;
+    height: 24px;
+    margin-block: 0;
+  }
+  .ui-primary {
+    border: 1px solid var(--w98-dark); /* varsayılan düğme: siyah dış çizgi */
+    font-weight: 700;
+  }
+  .ui-go:not(:disabled) svg { color: var(--w98-go); fill: currentColor; }
+  .ui-stop:not(:disabled) svg { color: var(--w98-stop); fill: currentColor; }
+
+  /* Giriş alanı ve açılır liste: içe gömülü, beyaz; listede kabartmalı ok düğmesi */
+  .ui-field {
+    border: 2px solid;
+    border-color: var(--w98-edge-in);
+    background-color: var(--w98-field);
+    color: var(--w98-text);
+  }
+  select.ui-field {
+    appearance: none;
+    padding-right: 24px;
+    background-repeat: no-repeat;
+    background-position: right center;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='28' shape-rendering='crispEdges'%3E%3Cpath fill='%23c0c0c0' d='M0 0h18v28H0z'/%3E%3Cpath fill='%23fff' d='M0 0h17v1H1v26H0z'/%3E%3Cpath fill='%23808080' d='M16 1h1v26H1v-1h15z'/%3E%3Cpath d='M17 0h1v28H0v-1h17zM5 12h7v1H5zm1 1h5v1H6zm1 1h3v1H7zm1 1h1v1H8z'/%3E%3C/svg%3E");
+  }
+  .ui-field:focus-visible {
+    outline: 1px solid var(--color-accent);
+    outline-offset: 0;
+  }
+
+  /* Çubuklar, pencereler, başlıklar */
+  .ui-bar,
+  .ui-toast {
+    background: var(--w98-face);
+    box-shadow: var(--w98-raised);
+  }
+  .ui-window,
+  .ui-menu {
+    border: 2px solid;
+    border-color: var(--w98-edge-out);
+    outline: 1px solid var(--w98-dark);
+    background: var(--w98-face);
+    box-shadow: 3px 3px rgb(0 0 0 / 0.35);
+  }
+  .ui-titlebar {
+    border: 0;
+    background: var(--w98-title-from) linear-gradient(90deg, var(--w98-title-from), var(--w98-title-to));
+    color: var(--w98-title-text);
+    font-weight: 700;
+  }
+  .ui-titlebar > :not(.ui-btn, [role="toolbar"]) {
+    color: inherit;
+    font-weight: 700;
+    text-transform: none;
+    letter-spacing: 0;
+  }
+  .ui-titlebar.ui-bleed {
+    margin: -14px -14px 12px; /* p-4 (16) - 2: pencere çerçevesine yaslı başlık */
+    padding: 3px 6px;
+    font-size: 13px;
+  }
+  .ui-window.p-3 > .ui-titlebar.ui-bleed {
+    margin: -10px -10px 10px;
+  }
+  .ui-brand {
+    height: 26px;
+    padding: 0 8px 0 4px;
+    background: linear-gradient(90deg, var(--w98-title-from), var(--w98-title-to));
+    color: var(--w98-title-text);
+  }
+
+  /* Gömülü alanlar: dosya listesi ve sorunlar beyaz, terminal MS-DOS siyahı */
+  .ui-sunken,
+  .ui-well {
+    border: 2px solid;
+    border-color: var(--w98-edge-in);
+  }
+  .ui-well {
+    background: var(--w98-field);
+  }
+  .ui-console {
+    background: var(--w98-console);
+  }
+  .ui-folder svg {
+    fill: #ffdf70;
+    color: var(--w98-text);
+  }
+  .ui-row[aria-current="true"],
+  .ui-row:hover,
+  .ui-option[data-active] {
+    background: var(--w98-select);
+    color: var(--w98-select-text);
+  }
+  :is(.ui-row[aria-current="true"], .ui-row:hover) .text-warning,
+  .ui-option[data-active] .text-accent-fg,
+  li:has(> .ui-row[aria-current="true"], > .ui-row:hover) > button:not(.ui-row) {
+    color: var(--w98-select-text);
+  }
+  .ui-row:focus-visible {
+    outline: 1px dotted var(--w98-text);
+    outline-offset: -1px;
+  }
+  .ui-row[aria-current="true"]:focus-visible {
+    outline-color: var(--w98-select-text);
+  }
+
+  /* Sekmeler: seçili olan öne çıkar */
+  .ui-tabs {
+    align-items: flex-end;
+    border-color: var(--w98-light);
+    background: var(--w98-face);
+  }
+  .ui-tabs [role="tablist"] {
+    align-self: flex-end;
+    gap: 0;
+  }
+  .ui-tab {
+    height: 24px;
+    flex-shrink: 0;
+    white-space: nowrap;
+    border: 0;
+    background: var(--w98-face);
+    color: var(--w98-text);
+    border-radius: 3px 3px 0 0;
+    box-shadow: inset 1px 1px var(--w98-light), inset -1px 0 var(--w98-dark), inset -2px 0 var(--w98-shadow);
+  }
+  .ui-tab[data-active] {
+    height: 28px;
+    font-weight: 700;
+  }
+
+  /* OpenGL alanının çevresi: klasik masaüstü yeşili; üstündeki yazılar açık renk */
+  .bg-stage {
+    --color-fg: #ffffff;
+    --color-fg-muted: #ffffff;
+    --color-warning: #ffff99;
+    color: var(--color-fg);
+  }
+
+  .ui-splitter:not(:hover, :focus-visible) {
+    background: var(--w98-face);
+    box-shadow: inset 0 1px var(--w98-light), inset 0 -1px var(--w98-shadow);
+  }
+  .ui-statusbar {
+    gap: 3px;
+    padding: 2px;
+    background: var(--w98-face);
+    border-top-color: var(--w98-light);
+  }
+  .ui-statusbar > span {
+    padding: 0 8px;
+    line-height: 18px;
+    box-shadow: inset 1px 1px var(--w98-shadow), inset -1px -1px var(--w98-light);
+  }
+  .ui-progress {
+    height: 12px;
+    padding: 2px;
+    background: var(--w98-field);
+    box-shadow: inset 1px 1px var(--w98-shadow), inset -1px -1px var(--w98-light);
+  }
+  .ui-progress > span {
+    background: repeating-linear-gradient(90deg, var(--w98-select) 0 6px, transparent 6px 8px);
+  }
+
+  /* Kaydırma çubukları (Chromium/Safari; Firefox yalnız renk destekler) */
+  ::-webkit-scrollbar {
+    width: 16px;
+    height: 16px;
+  }
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: var(--w98-soft);
+  }
+  ::-webkit-scrollbar-thumb {
+    border: 0;
+    border-radius: 0;
+    background: var(--w98-face);
+    box-shadow: var(--w98-raised);
+  }
+  .monaco-scrollable-element > .scrollbar > .slider,
+  .xterm-scrollable-element > .scrollbar > .slider {
+    background: var(--w98-face) !important; /* Monaco/xterm rengi satır içi ya da kendi stilinden verir */
+    box-shadow: var(--w98-raised);
+  }
+}
+@supports not selector(::-webkit-scrollbar) {
+  :root[data-theme="win98"] * {
+    scrollbar-color: var(--w98-shadow) var(--w98-soft);
+  }
+}

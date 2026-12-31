@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ThemePicker } from "./ThemePicker";
 
 describe("<ThemePicker>", () => {
-  it("düğme etkin temayı söyler; açınca sekiz tema, ad + önizleme + etkin işareti", async () => {
+  it("düğme etkin temayı söyler; açınca on bir tema, ad + önizleme + etkin işareti", async () => {
     render(<ThemePicker value="orman" onChange={() => {}} />);
     const btn = screen.getByRole("button", { name: "Tema: Orman" });
     expect(btn).toHaveAttribute("aria-expanded", "false");
@@ -13,6 +13,7 @@ describe("<ThemePicker>", () => {
     const options = screen.getAllByRole("option");
     expect(options.map((o) => o.textContent?.replace("✓", "").trim())).toEqual([
       "Standart (koyu)", "Sakura (toz pembe)", "Standart açık", "Orman", "Gökyüzü", "Koyu yeşil", "Endüstri", "Lila",
+      "Yakut", "Lagün", "Windows 98 Klasik",
     ]);
     expect(screen.getByRole("option", { name: "Orman" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("option", { name: "Koyu yeşil" }).querySelectorAll("[data-swatch]")).toHaveLength(3);

@@ -85,7 +85,7 @@ export function NotifyProvider({ children, store: injected }: { children: ReactN
 }
 
 const KIND: Record<NoticeKind, { icon: IconName; color: string; label: string }> = {
-  success: { icon: "check", color: "text-accent border-l-accent", label: "Başarılı" },
+  success: { icon: "check", color: "border-l-success", label: "Başarılı" },
   info: { icon: "info", color: "text-info border-l-info", label: "Bilgi" },
   warning: { icon: "warning", color: "text-warning border-l-warning", label: "Uyarı" },
   error: { icon: "error", color: "text-danger border-l-danger", label: "Hata" },
@@ -113,7 +113,7 @@ function Toast({ notice: n, onClose }: { notice: Notice; onClose: () => void }) 
     <div
       role={n.kind === "error" ? "alert" : undefined}
       data-kind={n.kind}
-      className={`pointer-events-auto flex w-full items-start gap-2 rounded border border-l-4 border-border bg-surface px-3 py-2 text-fg shadow-lg ${k.color}`}
+      className={`ui-toast pointer-events-auto flex w-full items-start gap-2 rounded border border-l-4 border-border bg-surface px-3 py-2 text-fg shadow-lg ${k.color}`}
     >
       <Icon name={k.icon} className="mt-0.5" />
       <div className="min-w-0 flex-1 text-fg [overflow-wrap:anywhere]">
@@ -133,7 +133,7 @@ function Toast({ notice: n, onClose }: { notice: Notice; onClose: () => void }) 
         aria-label="Bildirimi kapat"
         title="Kapat"
         onClick={onClose}
-        className="-mr-1 grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded text-fg-muted hover:bg-surface-2 hover:text-fg"
+        className="ui-btn -mr-1 grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded text-fg-muted hover:bg-surface-2 hover:text-fg"
       >
         <Icon name="close" />
       </button>
@@ -169,9 +169,9 @@ function ConfirmDialog({ options: o, onDone }: { options: ConfirmOptions; onDone
             (document.activeElement === cancelRef.current ? okRef : cancelRef).current?.focus();
           }
         }}
-        className="w-full max-w-md rounded border border-border bg-surface p-4 text-fg shadow-lg"
+        className="ui-window w-full max-w-md rounded border border-border bg-surface p-4 text-fg shadow-lg"
       >
-        <h2 id="cf-title" className="mb-2 flex items-center gap-2 text-[15px] font-semibold">
+        <h2 id="cf-title" className="ui-titlebar ui-bleed mb-2 flex items-center gap-2 text-[15px] font-semibold">
           <Icon name="warning" className={o.danger ? "text-danger" : "text-warning"} />
           {o.title}
         </h2>
@@ -183,7 +183,7 @@ function ConfirmDialog({ options: o, onDone }: { options: ConfirmOptions; onDone
             ref={cancelRef}
             type="button"
             onClick={() => onDone(false)}
-            className="h-8 cursor-pointer rounded border border-border-strong bg-surface-2 px-3 font-medium text-fg hover:brightness-110"
+            className="ui-btn h-8 cursor-pointer rounded border border-border-strong bg-surface-2 px-3 font-medium text-fg hover:brightness-110"
           >
             {o.cancelLabel ?? "Vazgeç"}
           </button>
@@ -191,7 +191,7 @@ function ConfirmDialog({ options: o, onDone }: { options: ConfirmOptions; onDone
             ref={okRef}
             type="button"
             onClick={() => onDone(true)}
-            className={`h-8 cursor-pointer rounded px-3 font-medium hover:brightness-110 ${
+            className={`ui-btn ui-primary h-8 cursor-pointer rounded px-3 font-medium hover:brightness-110 ${
               o.danger ? "bg-danger text-on-danger" : "bg-accent text-on-accent"
             }`}
           >

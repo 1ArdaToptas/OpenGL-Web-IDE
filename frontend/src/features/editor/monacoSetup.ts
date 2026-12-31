@@ -3,7 +3,7 @@ import { loader } from "@monaco-editor/react";
 import * as monaco from "monaco-editor";
 import EditorWorker from "monaco-editor/editor/editor.worker?worker";
 import { conf, language } from "monaco-editor/languages/definitions/cpp/cpp";
-import { PALETTES } from "../theme/palettes";
+import { PALETTES, type Palette } from "../theme/palettes";
 import { GLSL_RULES, enhanceCLanguage, syntaxRules } from "./syntax";
 
 self.MonacoEnvironment = { getWorker: () => new EditorWorker() };
@@ -20,8 +20,69 @@ for (const [id, postfix, extra] of LANGUAGES) {
   monaco.languages.setMonarchTokensProvider(id, enhanceCLanguage(language, postfix, extra));
 }
 
+/** Menü, öneri, arama kutusu, liste ve parantez renkleri: `widgets` tanımlı temalarda Monaco varsayılanı kalmaz. */
+function widgetColors({ ui: u, syntax: s, editor: e, widgets: w }: Palette): Record<string, string> {
+  if (!w) return {};
+  const selected = { background: w.selection, foreground: w.onSelection };
+  return {
+    "foreground": u.fg,
+    "editorWidget.foreground": u.fg,
+    "editorSuggestWidget.foreground": u.fg,
+    "editorSuggestWidget.highlightForeground": u.accentFg ?? u.accent,
+    "editorSuggestWidget.selectedBackground": selected.background,
+    "editorSuggestWidget.selectedForeground": selected.foreground,
+    "editorSuggestWidget.focusHighlightForeground": selected.foreground,
+    "list.hoverBackground": u.surface2,
+    "list.hoverForeground": u.fg,
+    "list.activeSelectionBackground": selected.background,
+    "list.activeSelectionForeground": selected.foreground,
+    "list.focusBackground": selected.background,
+    "list.focusForeground": selected.foreground,
+    "list.inactiveSelectionBackground": u.surface2,
+    "list.highlightForeground": u.accentFg ?? u.accent,
+    "list.focusHighlightForeground": selected.foreground,
+    "menu.background": u.surface,
+    "menu.foreground": u.fg,
+    "menu.selectionBackground": selected.background,
+    "menu.selectionForeground": selected.foreground,
+    "menu.separatorBackground": u.borderStrong,
+    "menu.border": u.borderStrong,
+    "quickInput.background": u.surface,
+    "quickInput.foreground": u.fg,
+    "input.background": e.bg,
+    "input.foreground": e.fg,
+    "input.border": u.borderStrong,
+    "input.placeholderForeground": u.fgMuted,
+    "inputOption.activeBackground": selected.background,
+    "inputOption.activeForeground": selected.foreground,
+    "inputOption.activeBorder": u.ring,
+    "icon.foreground": u.fg,
+    "textLink.foreground": u.info,
+    "widget.shadow": "#00000055",
+    "editor.inactiveSelectionBackground": `${e.selection}aa`,
+    "editor.wordHighlightBackground": `${e.selection}99`,
+    "editor.wordHighlightStrongBackground": `${e.selection}cc`,
+    "editor.selectionHighlightBackground": `${e.selection}80`,
+    "editor.findMatchBackground": `${u.warning}66`,
+    "editor.findMatchHighlightBackground": `${u.warning}33`,
+    "editorBracketMatch.background": `${e.selection}80`,
+    "editorBracketMatch.border": u.borderStrong,
+    "editorIndentGuide.background1": u.border,
+    "editorIndentGuide.activeBackground1": u.borderStrong,
+    "editorBracketHighlight.foreground1": `#${s.function}`,
+    "editorBracketHighlight.foreground2": `#${s.control}`,
+    "editorBracketHighlight.foreground3": `#${s.type}`,
+    "editorError.foreground": u.danger,
+    "editorWarning.foreground": u.warning,
+    "editorInfo.foreground": u.info,
+    "editorOverviewRuler.border": u.border,
+    "editorOverviewRuler.errorForeground": u.danger,
+    "editorOverviewRuler.warningForeground": u.warning,
+  };
+}
+
 // Bütün temalar palettes.ts'ten: editör zemini, satır, seçim, imleç, sözdizimi ve açılır pencereler (öneri, ipucu).
-for (const [id, p] of Object.entries(PALETTES)) {
+for (const [id, p] of Object.entries<Palette>(PALETTES)) {
   const u = p.ui;
   monaco.editor.defineTheme(id === "standart" ? "oglide-dark" : `oglide-${id}`, {
     base: p.dark ? "vs-dark" : "vs",
@@ -47,6 +108,7 @@ for (const [id, p] of Object.entries(PALETTES)) {
       "scrollbarSlider.background": `${u.scrollbar}88`,
       "scrollbarSlider.hoverBackground": `${u.scrollbar}cc`,
       "focusBorder": u.ring,
+      ...widgetColors(p),
     },
   });
 }

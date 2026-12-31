@@ -98,10 +98,10 @@ export function Tour({ steps, onClose }: { steps: TourStep[]; onClose: (how: "do
         aria-label="Tanıtım turu"
         aria-describedby="tour-text"
         data-placement={pos?.mode ?? (main ? "below" : "center")}
-        className={`glow fixed rounded-lg border border-ring bg-surface p-3 text-fg shadow-xl ${sheet ? "right-2" : "w-80 max-w-[calc(100vw-16px)]"}`}
+        className={`ui-window glow fixed rounded-lg border border-ring bg-surface p-3 text-fg shadow-xl ${sheet ? "right-2" : "w-80 max-w-[calc(100vw-16px)]"}`}
         style={{ left: pos?.left ?? 0, top: pos?.top ?? 0, visibility: pos ? "visible" : "hidden" }}
       >
-        <div className="flex items-baseline justify-between gap-2">
+        <div className="ui-titlebar ui-bleed flex items-baseline justify-between gap-2">
           <h2 className="text-[14px] font-semibold">{step.title}</h2>
           <span className="font-mono text-[12px] text-fg-muted" aria-label={`Adım ${i + 1} / ${steps.length}`}>
             {i + 1}/{steps.length}
@@ -114,7 +114,7 @@ export function Tour({ steps, onClose }: { steps: TourStep[]; onClose: (how: "do
           <button
             type="button"
             onClick={() => onClose("skipped")}
-            className="cursor-pointer rounded px-2 py-1 text-[12px] text-fg-muted hover:text-fg"
+            className="ui-btn cursor-pointer rounded px-2 py-1 text-[12px] text-fg-muted hover:text-fg"
           >
             Geç
           </button>
@@ -122,7 +122,7 @@ export function Tour({ steps, onClose }: { steps: TourStep[]; onClose: (how: "do
             type="button"
             disabled={i === 0}
             onClick={() => setI(i - 1)}
-            className="ml-auto h-8 cursor-pointer rounded border border-border bg-bg px-3 text-[12px] hover:border-border-strong disabled:cursor-not-allowed disabled:opacity-40"
+            className="ui-btn ml-auto h-8 cursor-pointer rounded border border-border bg-bg px-3 text-[12px] hover:border-border-strong disabled:cursor-not-allowed disabled:opacity-40"
           >
             Geri
           </button>
@@ -130,7 +130,7 @@ export function Tour({ steps, onClose }: { steps: TourStep[]; onClose: (how: "do
             ref={next}
             type="button"
             onClick={() => (last ? onClose("done") : setI(i + 1))}
-            className="h-8 cursor-pointer rounded bg-accent px-3 text-[12px] font-medium text-on-accent hover:brightness-110"
+            className="ui-btn ui-primary h-8 cursor-pointer rounded bg-accent px-3 text-[12px] font-medium text-on-accent hover:brightness-110"
           >
             {last ? "Bitir" : "İleri"}
           </button>

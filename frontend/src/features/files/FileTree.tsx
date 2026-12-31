@@ -21,7 +21,7 @@ export function FileTree({ entries, active, dirty, onOpen, onDelete }: Props) {
         const indent = { paddingLeft: `${8 + depth * 12}px` };
         if (e.type === "dir") {
           return (
-            <li key={e.path} style={indent} className="flex h-6 items-center gap-1.5 text-fg-muted select-none">
+            <li key={e.path} style={indent} className="ui-folder flex h-6 items-center gap-1.5 text-fg-muted select-none">
               <Icon name="folder" />
               <span>{name}</span>
             </li>
@@ -37,7 +37,7 @@ export function FileTree({ entries, active, dirty, onOpen, onDelete }: Props) {
               aria-current={isActive ? "true" : undefined}
               aria-label={name}
               onClick={() => onOpen(e.path)}
-              className={`flex h-6 w-full cursor-pointer items-center gap-1.5 pr-7 text-left hover:bg-surface-2 ${
+              className={`ui-row flex h-6 w-full cursor-pointer items-center gap-1.5 pr-7 text-left hover:bg-surface-2 ${
                 isActive ? "bg-surface-2 text-fg" : "text-fg/90"
               }`}
             >

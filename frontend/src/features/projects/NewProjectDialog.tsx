@@ -40,9 +40,9 @@ export function NewProjectDialog({ examples, onCreate, onClose }: Props) {
         aria-modal="true"
         aria-labelledby="np-title"
         onSubmit={submit}
-        className="w-[28rem] rounded border border-border bg-surface p-4 shadow-lg"
+        className="ui-window w-[28rem] max-w-[calc(100vw-16px)] rounded border border-border bg-surface p-4 shadow-lg"
       >
-        <h2 id="np-title" className="mb-3 text-[15px] font-semibold">
+        <h2 id="np-title" className="ui-titlebar ui-bleed mb-3 text-[15px] font-semibold">
           Yeni proje
         </h2>
         <label htmlFor="np-name" className="mb-1 block text-fg-muted">
@@ -56,7 +56,7 @@ export function NewProjectDialog({ examples, onCreate, onClose }: Props) {
           value={name}
           onChange={(e) => setName(e.target.value)}
           aria-describedby="np-help"
-          className="h-8 w-full rounded border border-border bg-bg px-2 font-mono"
+          className="ui-field h-8 w-full rounded border border-border bg-bg px-2 font-mono"
         />
         <p id="np-help" className="mt-1 text-[12px] text-fg-muted">
           Harf, rakam, - ve _ (en fazla 64 karakter)
@@ -93,7 +93,7 @@ export function NewProjectDialog({ examples, onCreate, onClose }: Props) {
               value={selected?.id}
               onChange={(e) => setExampleId(e.target.value)}
               aria-describedby="np-example-desc"
-              className="h-8 w-full rounded border border-border bg-bg px-2"
+              className="ui-field h-8 w-full rounded border border-border bg-bg px-2"
             >
               {forProfile.map((e) => (
                 <option key={e.id} value={e.id}>
@@ -112,13 +112,13 @@ export function NewProjectDialog({ examples, onCreate, onClose }: Props) {
           </p>
         )}
         <div className="mt-4 flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="h-8 cursor-pointer rounded px-3 hover:bg-surface-2">
+          <button type="button" onClick={onClose} className="ui-btn h-8 cursor-pointer rounded px-3 hover:bg-surface-2">
             İptal
           </button>
           <button
             type="submit"
             disabled={busy}
-            className="h-8 cursor-pointer rounded bg-accent px-3 font-medium text-on-accent disabled:opacity-40"
+            className="ui-btn ui-primary h-8 cursor-pointer rounded bg-accent px-3 font-medium text-on-accent disabled:opacity-40"
           >
             Oluştur
           </button>
