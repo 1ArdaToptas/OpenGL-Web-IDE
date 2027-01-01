@@ -9,8 +9,8 @@ Tek kullanıcılı, yerel çalışan bir Web IDE. Tarayıcı arayüzü yerel bir
 | ID | Gereksinim |
 |---|---|
 | FR-01 | Proje oluşturma: ad + profil (`legacy` / `modern`) seçimi; şablondan başlangıç dosyaları. |
-| FR-02 | Proje listeleme, açma, yeniden adlandırma, silme (yalnızca workspace içinde). |
-| FR-03 | Dosya ağacı: kaynak dosya oluştur/yeniden adlandır/sil. İzinli uzantılar: `.c .cpp .h .hpp .vert .frag .geom .glsl .txt`. |
+| FR-02 | Proje listeleme, açma, yeniden adlandırma (yalnız tarayıcı modu, ADR-024), silme (yalnızca workspace içinde). |
+| FR-03 | Dosya ağacı: kaynak dosya oluştur/yeniden adlandır (yalnız tarayıcı modu)/sil. İzinli uzantılar: `.c .cpp .h .hpp .vert .frag .geom .glsl .txt`. |
 | FR-04 | Monaco editör: C/C++/GLSL sözdizimi vurgusu, çoklu sekme, kaydetme (Ctrl+S), kaydedilmemiş değişiklik göstergesi. |
 | FR-05 | Derle: CMake configure + build; çıktı canlı olarak xterm.js terminaline akar. |
 | FR-06 | Derleme hataları ayrıştırılır (dosya:satır:sütun) ve editörde işaretlenir. |

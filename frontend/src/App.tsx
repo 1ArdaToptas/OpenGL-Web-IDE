@@ -9,6 +9,7 @@ import { TOUR_STEPS, markTourDone, shouldAutoStart } from "./features/tour/tourS
 import { ProblemsList } from "./features/problems/ProblemsList";
 import { StreamView } from "./features/stream/StreamView";
 import { NewProjectDialog } from "./features/projects/NewProjectDialog";
+import { RenameProjectDialog } from "./features/projects/RenameProjectDialog";
 import { NotifyProvider, useNotify } from "./features/notify/NotifyProvider";
 import { ViewerWindow } from "./features/viewer/ViewerWindow";
 import { placeHost, popupFeatures } from "./features/viewer/viewerDom";
@@ -23,6 +24,9 @@ import type { Diagnostic, ExampleInfo, Health, IdeEvent, Profile, ProjectInfo, S
 import { ProjectSocket, type SocketStatus, wsUrl } from "./lib/ws";
 import { dirtyTabs, ideReducer, initialState, toolbarState } from "./state/ide";
 import { Icon } from "./ui/Icon";
+import type { MenuItem } from "./ui/Menu";
+import type { ProjectTools } from "./web/browserIde";
+import { ACCEPT } from "./web/paths";
 import { loadLastProject, saveLastProject } from "./web/lastProject";
 import type { ProjectSession, SessionHandlers } from "./web/projectSession";
 
@@ -31,6 +35,8 @@ type Handlers = { onEvent: (e: IdeEvent) => void; onStatus: (s: SocketStatus) =>
 export interface Deps {
   api: Api;
   createSocket: (project: string, h: Handlers) => { close: () => void; send: (message: object) => boolean };
+  /** Tarayıcı modu: ZIP, bilgisayardan dosya ekleme, yeniden adlandırma. */
+  tools?: ProjectTools;
   /** Tarayıcı modu: aynı projeyi iki sekmenin birden düzenlemesini önler. */
   openSession?: (project: string, h: SessionHandlers) => ProjectSession;
   isOpenElsewhere?: (project: string) => Promise<boolean>;
@@ -58,6 +64,17 @@ const CONNECTION_LABEL: Record<SocketStatus, string> = {
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 /** fetch ağ hatası (sunucu kapalı / bağlantı yok) TypeError olarak gelir. */
 const isNetworkError = (e: unknown) => e instanceof TypeError && !(e instanceof ApiError);
+
+function download(data: Uint8Array, fileName: string) {
+  const url = URL.createObjectURL(new Blob([data as Uint8Array<ArrayBuffer>], { type: "application/zip" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000); // indirme başlamadan iptal edilmesin
+}
+
+const list = (names: string[], max = 5) => names.slice(0, max).join(", ") + (names.length > max ? ` ve ${names.length - max} dosya daha` : "");
 
 function TokenHelp() {
   return (
@@ -175,6 +192,11 @@ function IdeApp({ token, deps: injected, mode = "local", canvasHost, downloads, 
   // Çalıştır = kaydet → derle → başarılıysa çalıştır. Derleme bitince (job.exited) çalıştırma tetiklenir.
   const pendingRun = useRef(false);
   const [newFile, setNewFile] = useState<string | null>(null);
+  /** Dolu: üstteki yol alanı yeni dosya değil, bu dosyanın yeni adı */
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [showRename, setShowRename] = useState(false);
+  const zipInput = useRef<HTMLInputElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
   const [newFileError, setNewFileError] = useState<string | null>(null);
 
   // Başka sekme bu projeyi düzenliyorsa burada salt okunur (kilit sonucu gelene dek düzenlenebilir sayılır)
@@ -516,6 +538,90 @@ function IdeApp({ token, deps: injected, mode = "local", canvasHost, downloads, 
     });
   }
 
+  async function renameFile(from: string, to: string) {
+    const close = () => {
+      setNewFile(null);
+      setNewFileError(null);
+      setRenaming(null);
+    };
+    if (from === to) return close();
+    if (!(await saveDirty())) return;
+    deleting.current.add(from); // otomatik kayıt eski adı geri getirmesin
+    try {
+      await deps!.tools!.renameFile(projectName!, from, to);
+      dispatch({ type: "fileRenamed", from, to, tree: await api!.tree(projectName!) });
+      session.current?.changed();
+      close();
+      notify({ kind: "success", title: "Dosyanın adı değişti", detail: `${from} → ${to}` });
+    } catch (e) {
+      setNewFileError(errorText(e));
+    } finally {
+      deleting.current.delete(from);
+    }
+  }
+
+  async function addFiles(picked: File[]) {
+    for (const file of picked) {
+      await guarded(async () => {
+        if (file.size > 20_000_000) throw new Error(`${file.name} çok büyük (en çok 20 MB).`);
+        const data = new Uint8Array(await file.arrayBuffer());
+        if (!(await saveDirty())) return; // bekleyen kayıt sonradan eklenen dosyayı ezmesin
+        let r = await deps!.tools!.addFile(projectName!, file.name, data);
+        if (r.exists) {
+          const ok = await confirm({
+            key: `dosya-ustune:${r.path}`,
+            title: "Dosyanın üzerine yazılsın mı?",
+            body: `"${r.path}" projede var. Eski içeriği kaybolacak.`,
+            confirmLabel: "Üzerine yaz",
+            danger: true,
+          });
+          if (!ok) return;
+          r = await deps!.tools!.addFile(projectName!, file.name, data, true);
+        }
+        session.current?.changed();
+        await reloadFromStore(true);
+        const text = /\.(ppm|bmp)$/i.test(r.path) ? `Kodda şöyle aç: fopen("${r.path}", "rb")` : r.path;
+        notify({ kind: "success", title: `Dosya eklendi: ${r.path.split("/").at(-1)}`, detail: text });
+      }, "Dosya eklenemedi");
+    }
+  }
+
+  async function exportProject() {
+    await guarded(async () => {
+      if (!(await saveDirty())) return;
+      download(await deps!.tools!.exportZip(projectName!), `${projectName}.zip`);
+      notify({ kind: "success", title: "ZIP indiriliyor", detail: `${projectName}.zip` });
+    }, "Proje indirilemedi");
+  }
+
+  async function importProject(file: File) {
+    await guarded(async () => {
+      if (!(await confirmDiscard("ZIP açılınca"))) return;
+      if (file.size > 20_000_000) throw new Error("ZIP çok büyük (en çok 20 MB).");
+      const r = await deps!.tools!.importZip(new Uint8Array(await file.arrayBuffer()), file.name);
+      setProjects(await api!.listProjects());
+      await selectProject(r.name, false);
+      notify({ kind: "success", title: "Proje yüklendi", detail: r.name });
+      if (r.renamed.length > 0) {
+        notify({ kind: "warning", key: "zip-ad", title: "Bazı dosyaların adı değişti", detail: list(r.renamed.map((x) => `${x.from} → ${x.to}`)) });
+      }
+      if (r.skipped.length > 0) {
+        notify({ kind: "warning", key: "zip-atlanan", title: `${r.skipped.length} dosya alınmadı`, detail: `Desteklenmeyen tür ya da ad: ${list(r.skipped)}` });
+      }
+    }, "ZIP yüklenemedi");
+  }
+
+  async function renameProject(to: string) {
+    if (!(await saveDirty())) throw new Error("Önce değişiklikler kaydedilmeli.");
+    const path = stateRef.current.active ?? undefined;
+    await deps!.tools!.renameProject(projectName!, to);
+    session.current?.changed();
+    setProjects(await api!.listProjects());
+    setShowRename(false);
+    await selectProject(to, false, path);
+    notify({ kind: "success", title: "Projenin adı değişti", detail: to });
+  }
+
   async function deleteFile(path: string) {
     const ok = await confirm({
       key: `dosya-sil:${path}`,
@@ -605,6 +711,13 @@ function IdeApp({ token, deps: injected, mode = "local", canvasHost, downloads, 
   const activeTab = state.tabs.find((t) => t.path === state.active) ?? null;
   const dirty = dirtyTabs(state).map((t) => t.path);
   const flags = toolbarState(state);
+  const projectActions: MenuItem[] | undefined = deps.tools && [
+    ...(state.project ? [{ label: "ZIP olarak indir", icon: "download" as const, onSelect: () => void exportProject() }] : []),
+    { label: "ZIP'ten proje yükle", icon: "upload", onSelect: () => zipInput.current?.click() },
+    ...(state.project && !readOnly && state.phase === "idle"
+      ? [{ label: "Projeyi yeniden adlandır", icon: "rename" as const, onSelect: () => setShowRename(true) }]
+      : []),
+  ];
   const missing = health && !health.toolchain.ok ? health.toolchain.missing : [];
 
   return (
@@ -618,6 +731,7 @@ function IdeApp({ token, deps: injected, mode = "local", canvasHost, downloads, 
         onSelectProject={selectProject}
         onNewProject={() => setShowNew(true)}
         onDeleteProject={readOnly ? undefined : () => void deleteProject()}
+        projectActions={projectActions}
         onConfig={setConfig}
         onBuild={build}
         onRun={run}
@@ -660,15 +774,32 @@ function IdeApp({ token, deps: injected, mode = "local", canvasHost, downloads, 
           <div className="ui-titlebar flex h-9 shrink-0 items-center justify-between border-b border-border px-3 text-fg-muted">
             <span className="text-[12px] font-semibold tracking-wide uppercase">Dosyalar</span>
             {state.project && !readOnly && (
-              <button
-                type="button"
-                aria-label="Yeni dosya"
-                title="Yeni dosya"
-                onClick={() => setNewFile("src/")}
-                className="ui-btn cursor-pointer rounded p-1 hover:bg-surface-2 hover:text-fg"
-              >
-                <Icon name="plus" />
-              </button>
+              <span className="flex gap-1">
+                {deps.tools && (
+                  <button
+                    type="button"
+                    aria-label="Bilgisayardan dosya ekle"
+                    title="Bilgisayardan dosya ekle (kod, shader, .ppm / .bmp resim)"
+                    onClick={() => fileInput.current?.click()}
+                    className="ui-btn cursor-pointer rounded p-1 hover:bg-surface-2 hover:text-fg"
+                  >
+                    <Icon name="upload" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  aria-label="Yeni dosya"
+                  title="Yeni dosya"
+                  onClick={() => {
+                    setRenaming(null);
+                    setNewFileError(null);
+                    setNewFile("src/");
+                  }}
+                  className="ui-btn cursor-pointer rounded p-1 hover:bg-surface-2 hover:text-fg"
+                >
+                  <Icon name="plus" />
+                </button>
+              </span>
             )}
           </div>
           {newFile !== null && (
@@ -676,12 +807,13 @@ function IdeApp({ token, deps: injected, mode = "local", canvasHost, downloads, 
               className="border-b border-border p-2"
               onSubmit={(e) => {
                 e.preventDefault();
-                void createFile(newFile.trim());
+                void (renaming ? renameFile(renaming, newFile.trim()) : createFile(newFile.trim()));
               }}
             >
               <input
                 autoFocus
-                aria-label="Dosya yolu"
+                aria-label={renaming ? "Dosyanın yeni yolu" : "Dosya yolu"}
+                key={renaming ?? "yeni"}
                 aria-describedby="nf-help"
                 value={newFile}
                 onChange={(e) => {
@@ -692,6 +824,7 @@ function IdeApp({ token, deps: injected, mode = "local", canvasHost, downloads, 
                   if (e.key === "Escape") {
                     setNewFile(null);
                     setNewFileError(null);
+                    setRenaming(null);
                   }
                 }}
                 aria-invalid={newFileError ? true : undefined}
@@ -703,7 +836,7 @@ function IdeApp({ token, deps: injected, mode = "local", canvasHost, downloads, 
                 </p>
               )}
               <p id="nf-help" className="mt-1 text-[11px] text-fg-muted">
-                src/… veya shaders/… · Enter oluşturur, Esc vazgeçer
+                src/… veya shaders/… · Enter {renaming ? "adı değiştirir" : "oluşturur"}, Esc vazgeçer
               </p>
             </form>
           )}
@@ -714,6 +847,15 @@ function IdeApp({ token, deps: injected, mode = "local", canvasHost, downloads, 
               dirty={dirty}
               onOpen={(p) => openFile(p)}
               onDelete={readOnly ? undefined : (p) => void deleteFile(p)}
+              onRename={
+                readOnly || !deps.tools
+                  ? undefined
+                  : (p) => {
+                      setNewFileError(null);
+                      setRenaming(p);
+                      setNewFile(p);
+                    }
+              }
             />
           </div>
         </aside>
@@ -887,6 +1029,38 @@ function IdeApp({ token, deps: injected, mode = "local", canvasHost, downloads, 
             setShowTour(false);
           }}
         />
+      )}
+      {deps.tools && (
+        <>
+          <input
+            ref={zipInput}
+            type="file"
+            accept=".zip"
+            hidden
+            data-testid="zip-input"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = ""; // aynı dosya yeniden seçilebilsin
+              if (file) void importProject(file);
+            }}
+          />
+          <input
+            ref={fileInput}
+            type="file"
+            accept={ACCEPT}
+            multiple
+            hidden
+            data-testid="file-input"
+            onChange={(e) => {
+              const files = [...(e.target.files ?? [])];
+              e.target.value = "";
+              void addFiles(files);
+            }}
+          />
+        </>
+      )}
+      {showRename && state.project && (
+        <RenameProjectDialog current={state.project.name} onRename={renameProject} onClose={() => setShowRename(false)} />
       )}
       {showNew && <NewProjectDialog examples={examples} onCreate={createProject} onClose={() => setShowNew(false)} />}
       {!web &&

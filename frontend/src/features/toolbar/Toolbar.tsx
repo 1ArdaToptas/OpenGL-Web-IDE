@@ -2,6 +2,7 @@ import logo from "../../assets/logo.png";
 import type { ProjectInfo } from "../../lib/types";
 import type { IdeState } from "../../state/ide";
 import { Icon } from "../../ui/Icon";
+import { Menu, type MenuItem } from "../../ui/Menu";
 import { ThemePicker } from "../theme/ThemePicker";
 import type { ThemeId } from "../theme/theme";
 
@@ -14,6 +15,8 @@ export interface ToolbarProps {
   onSelectProject: (name: string) => void;
   onNewProject: () => void;
   onDeleteProject?: () => void;
+  /** Tarayıcı modu: ZIP indir/yükle, yeniden adlandır */
+  projectActions?: MenuItem[];
   onConfig: (c: "Debug" | "Release") => void;
   onBuild: () => void;
   onRun: () => void;
@@ -38,7 +41,7 @@ export function Toolbar(p: ToolbarProps) {
       {/* Logo yazıyla aynı boyda (13 px yazının satır yüksekliği = 20 px); dar ekranda yalnız logo */}
       <div className="ui-brand flex shrink-0 items-center gap-2">
         <img src={logo} alt="OpenGL" className="h-5 w-auto rounded-sm" draggable={false} />
-        <h1 className="hidden font-mono text-[13px] leading-5 font-semibold tracking-tight whitespace-nowrap xl:block">
+        <h1 className="hidden font-mono text-[13px] leading-5 font-semibold tracking-tight whitespace-nowrap 2xl:block">
           OpenGL Web IDE
         </h1>
       </div>
@@ -46,7 +49,7 @@ export function Toolbar(p: ToolbarProps) {
       <select
         data-tour="projects"
         aria-label="Proje"
-        className={`${select} w-40 min-w-0`}
+        className={`${select} w-40 min-w-0 sm:min-w-24`}
         value={p.current?.name ?? ""}
         onChange={(e) => p.onSelectProject(e.target.value)}
       >
@@ -63,6 +66,11 @@ export function Toolbar(p: ToolbarProps) {
         <Icon name="plus" />
         Yeni proje
       </button>
+      {p.projectActions && p.projectActions.length > 0 && (
+        <Menu label="Proje işlemleri" items={p.projectActions} className={`${btn} bg-surface-2 px-2 hover:bg-border`}>
+          <Icon name="more" />
+        </Menu>
+      )}
       {p.current && p.onDeleteProject && (
         <button
           type="button"
@@ -76,7 +84,7 @@ export function Toolbar(p: ToolbarProps) {
         </button>
       )}
       {p.current && (
-        <span className="hidden rounded border border-border px-2 py-0.5 text-[12px] whitespace-nowrap text-fg-muted lg:inline">
+        <span className="hidden rounded border border-border px-2 py-0.5 text-[12px] whitespace-nowrap text-fg-muted xl:inline">
           {PROFILE_LABEL[p.current.profile]}
         </span>
       )}

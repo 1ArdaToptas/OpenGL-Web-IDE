@@ -108,6 +108,51 @@ describe("BrowserIde", () => {
     await expect(api.tree("p")).rejects.toMatchObject({ status: 404 });
   });
 
+  it("ZIP yükleme mevcut projeyi ezmez: ad doluysa numara ekler", async () => {
+    const { api, ide } = setup();
+    await api.createProject("p", "legacy", "resim");
+    const zip = await ide.tools.exportZip("p");
+    await api.writeFile("p", "src/main.c", "yeni");
+    expect((await ide.tools.importZip(zip, "x.zip")).name).toBe("p-2");
+    expect((await ide.tools.importZip(zip, "x.zip")).name).toBe("p-3");
+    expect((await api.readFile("p", "src/main.c")).content).toBe("yeni");
+    expect((await api.readFile("p-2", "src/main.c")).content).toBe("/* resim */");
+    expect(await api.tree("p-2")).toContainEqual({ path: "src/doku.ppm", type: "file", size: 5 });
+  });
+
+  it("dosya ekleme: var olanın üzerine sormadan yazmaz; toplam sınır aşılırsa 413", async () => {
+    const { api, ide } = setup();
+    await api.createProject("p", "legacy");
+    const data = new TextEncoder().encode("eklenen");
+    expect(await ide.tools.addFile("p", "a.h", data)).toEqual({ path: "src/a.h", exists: false });
+    expect((await ide.tools.addFile("p", "main.c", data)).exists).toBe(true);
+    expect((await api.readFile("p", "src/main.c")).content).not.toBe("eklenen");
+    await ide.tools.addFile("p", "main.c", data, true);
+    expect((await api.readFile("p", "src/main.c")).content).toBe("eklenen");
+    await expect(ide.tools.addFile("p", "b.ppm", new Uint8Array(20_000_000))).rejects.toMatchObject({ status: 413 });
+    await expect(ide.tools.addFile("p", "b.png", data)).rejects.toMatchObject({ status: 400 });
+  });
+
+  it("dosya ve proje adı değişir; dolu/geçersiz ad reddedilir ve hiçbir şey kaybolmaz", async () => {
+    const { api, ide } = setup();
+    await api.createProject("p", "legacy", "resim");
+    await ide.tools.renameFile("p", "src/main.c", "src/alt/ana.c");
+    expect((await api.readFile("p", "src/alt/ana.c")).content).toBe("/* resim */");
+    await expect(api.readFile("p", "src/main.c")).rejects.toMatchObject({ status: 404 });
+    await ide.tools.renameFile("p", "src/doku.ppm", "src/d.ppm");
+    await expect(ide.tools.renameFile("p", "src/d.ppm", "src/d.c")).rejects.toMatchObject({ status: 400 });
+    await api.writeFile("p", "src/b.c", "b");
+    await expect(ide.tools.renameFile("p", "src/b.c", "src/alt/ana.c")).rejects.toMatchObject({ status: 409 });
+
+    await api.createProject("q", "modern", "kup");
+    await expect(ide.tools.renameProject("p", "q")).rejects.toMatchObject({ status: 409 });
+    await expect(ide.tools.renameProject("p", "kötü ad")).rejects.toMatchObject({ status: 400 });
+    await ide.tools.renameProject("p", "r");
+    expect(await api.listProjects()).toEqual([{ name: "r", profile: "legacy" }, { name: "q", profile: "modern" }]);
+    expect((await api.readFile("r", "src/b.c")).content).toBe("b");
+    await expect(api.tree("p")).rejects.toMatchObject({ status: 404 });
+  });
+
   it("proje silinince dosyaları da silinir", async () => {
     const { api } = setup();
     await api.createProject("p", "legacy");

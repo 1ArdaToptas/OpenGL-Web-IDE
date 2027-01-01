@@ -55,6 +55,7 @@ OpenGL dersine başlayan herkes aynı duvara çarpar: derleyici kurulumu, kütü
 - 🎓 **Öğreterek öğretir.** Nokta-çizgiden ışığa, dokudan ekrana yazıya kadar Türkçe açıklamalı, tek tıkla açılan hazır örnekler.
 - 📴 **İnternet olmadan da çalışır.** İlk derlemeden sonra her şey önbellekte; projeler tarayıcında saklanır.
 - 💾 **Kodun kendiliğinden kaydedilir.** Yazmayı bırakınca kayıt yapılır, sayfayı yenileyince son projen açılır. Aynı projeyi iki sekmede açarsan yalnız biri düzenler. Tarayıcı verilerini silmek projeleri de siler.
+- 📦 **Projeni yanında götür.** **⋯ → ZIP olarak indir** ile yedekle ya da ödev olarak teslim et, **ZIP'ten proje yükle** ile başka bilgisayarda aç. Kendi `.ppm` / `.bmp` doku resmini de projeye ekleyebilirsin.
 - 🖥️ **İstersen yerel GPU'nla.** Windows'ta yerel modla aynı arayüzden gerçek MinGW-w64 + CMake derlemesi ve gerçek masaüstü OpenGL penceresi.
 
 ## 🚀 Hızlı başlangıç

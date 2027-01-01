@@ -7,9 +7,10 @@ interface Props {
   dirty: string[];
   onOpen: (path: string) => void;
   onDelete?: (path: string) => void;
+  onRename?: (path: string) => void;
 }
 
-export function FileTree({ entries, active, dirty, onOpen, onDelete }: Props) {
+export function FileTree({ entries, active, dirty, onOpen, onDelete, onRename }: Props) {
   if (entries.length === 0) {
     return <p className="px-3 py-2 text-fg-muted">Dosyaları görmek için bir proje seçin.</p>;
   }
@@ -37,7 +38,7 @@ export function FileTree({ entries, active, dirty, onOpen, onDelete }: Props) {
               aria-current={isActive ? "true" : undefined}
               aria-label={name}
               onClick={() => onOpen(e.path)}
-              className={`ui-row flex h-6 w-full cursor-pointer items-center gap-1.5 pr-7 text-left hover:bg-surface-2 ${
+              className={`ui-row flex h-6 w-full cursor-pointer items-center gap-1.5 ${onRename ? "pr-12" : "pr-7"} text-left hover:bg-surface-2 ${
                 isActive ? "bg-surface-2 text-fg" : "text-fg/90"
               }`}
             >
@@ -49,6 +50,17 @@ export function FileTree({ entries, active, dirty, onOpen, onDelete }: Props) {
                 </span>
               )}
             </button>
+            {onRename && (
+              <button
+                type="button"
+                aria-label={`Yeniden adlandır ${name}`}
+                title={`Yeniden adlandır: ${e.path}`}
+                onClick={() => onRename(e.path)}
+                className="absolute top-0 right-6 h-6 cursor-pointer rounded px-1 text-fg-muted opacity-0 group-hover:opacity-100 hover:text-fg focus-visible:opacity-100"
+              >
+                <Icon name="rename" />
+              </button>
+            )}
             {onDelete && (
               // Fareyle üzerine gelince veya klavye odağında görünür (yalnız hover'a bağlı değil).
               <button

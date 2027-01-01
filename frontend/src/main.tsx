@@ -90,6 +90,7 @@ if (token) {
         mode="web"
         deps={{
           api: ide.api,
+          tools: ide.tools,
           createSocket: (project, h) => ide.createSocket(project, h),
           // Geçici depo sekmeye özeldir: paylaşılan bir şey yok, kilit gerekmez
           openSession: persistent ? openProjectSession : undefined,

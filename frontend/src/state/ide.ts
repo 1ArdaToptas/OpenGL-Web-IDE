@@ -34,6 +34,7 @@ export type Action =
   | { type: "tabClosed"; path: string }
   | { type: "contentChanged"; path: string; content: string }
   | { type: "fileSaved"; path: string; content: string }
+  | { type: "fileRenamed"; from: string; to: string; tree: TreeEntry[] }
   | { type: "tabsReloaded"; contents: Record<string, string | null>; keepDirty: boolean }
   | { type: "connection"; status: SocketStatus }
   | { type: "event"; event: IdeEvent };
@@ -106,6 +107,16 @@ export function ideReducer(s: IdeState, a: Action): IdeState {
       return { ...s, tabs: s.tabs.map((t) => (t.path === a.path ? { ...t, content: a.content } : t)) };
     case "fileSaved":
       return { ...s, tabs: s.tabs.map((t) => (t.path === a.path ? { ...t, saved: a.content } : t)) };
+    case "fileRenamed":
+      // Yeni `load`: bu yol daha önce açılmışsa editör eski metnini değil sekmeninkini gösterir
+      return {
+        ...s,
+        tree: a.tree,
+        loads: s.loads + 1,
+        tabs: s.tabs.map((t) => (t.path === a.from ? { ...t, path: a.to, load: s.loads + 1 } : t)),
+        active: s.active === a.from ? a.to : s.active,
+        diagnostics: s.diagnostics.map((d) => (d.file === a.from ? { ...d, file: a.to } : d)),
+      };
     case "tabsReloaded": {
       // Başka sekmede kaydedilen içerik; null = dosya orada silindi
       const tabs = s.tabs

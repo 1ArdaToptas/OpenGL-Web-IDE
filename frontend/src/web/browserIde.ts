@@ -5,7 +5,8 @@ import { type Api, ApiError } from "../lib/api";
 import type { BuildSettings, ExampleInfo, Health, IdeEvent, Profile, ProjectInfo, RunOptions, TreeEntry } from "../lib/types";
 import type { SocketStatus } from "../lib/ws";
 import type { RunResult } from "../runtime/runner";
-import { PathRejected, validateFilePath, validateProjectName } from "./paths";
+import { PathRejected, isImage, validateFilePath, validateProjectName } from "./paths";
+import { type ImportedProject, ImportRejected, MAX_PROJECT_BYTES, exportZip, importZip, prepareFile, projectSize } from "./projectZip";
 import type { KeyValueStore } from "./store";
 
 /** Proje dosyaları: metin (kaynak, shader) ya da ikili (ör. doku resmi .ppm); IndexedDB ikisini de saklar. */
@@ -62,19 +63,32 @@ function guard<T>(fn: () => T): T {
   try {
     return fn();
   } catch (e) {
-    if (e instanceof PathRejected) reject(400, e.message);
+    if (e instanceof PathRejected || e instanceof ImportRejected) reject(400, e.message);
     throw e;
   }
 }
 
+/** Yalnız tarayıcı modunda olan proje işlemleri (yerel modda dosyalar zaten diskte). */
+export interface ProjectTools {
+  exportZip(name: string): Promise<Uint8Array>;
+  /** Yeni proje açar; ad doluysa "-2", "-3" … eklenir, mevcut projeye dokunulmaz. */
+  importZip(zip: Uint8Array, zipName: string): Promise<Omit<ImportedProject, "files">>;
+  /** Bilgisayardan seçilen dosyayı ekler. exists: aynı yolda dosya var ve `overwrite` verilmedi, yazılmadı. */
+  addFile(name: string, fileName: string, data: Uint8Array, overwrite?: boolean): Promise<{ path: string; exists: boolean }>;
+  renameFile(name: string, from: string, to: string): Promise<void>;
+  renameProject(from: string, to: string): Promise<void>;
+}
+
 export class BrowserIde {
   readonly api: Api;
+  readonly tools: ProjectTools;
   private subscribers = new Map<string, Set<Handlers>>();
   private active = new Map<string, { jobId: string; kind: "build" | "run"; stop?: () => void }>();
   private builds = new Map<string, Uint8Array>();
 
   constructor(private o: Options) {
     this.api = this.createApi();
+    this.tools = this.createTools();
   }
 
   createSocket(project: string, h: Handlers) {
@@ -115,6 +129,86 @@ export class BrowserIde {
     return this.o.store.update<ProjectInfo[]>("projects", (list = []) => list.filter((p) => p.name !== name));
   }
 
+  /** Projeyi ekler. numbered: ad doluysa numara ekler, yoksa 409. Verilen adı döner. */
+  private async addProject(wanted: string, profile: Profile, files: ProjectFiles, numbered = false): Promise<string> {
+    const s = this.o.store;
+    let name = wanted;
+    // Ad denetimi ve ekleme tek işlemde: iki sekme aynı adı aynı anda alamaz
+    await s.update<ProjectInfo[]>("projects", (list = []) => {
+      const taken = (n: string) => list.some((p) => p.name === n);
+      for (let i = 2; numbered && taken(name); i++) name = `${wanted}-${i}`;
+      if (taken(name)) reject(409, `Proje zaten var: ${name}`);
+      return [...list, { name, profile }];
+    });
+    try {
+      await s.set(`files:${name}`, files);
+    } catch (e) {
+      await this.unlist(name); // ör. depo dolu: dosyasız proje listede kalmasın
+      throw e;
+    }
+    this.o.requestPersistence?.();
+    return name;
+  }
+
+  private createTools(): ProjectTools {
+    const ide = this;
+    const s = this.o.store;
+    return {
+      async exportZip(name) {
+        const profile = (await ide.projects()).find((p) => p.name === name)?.profile ?? "legacy";
+        return exportZip(name, profile, await ide.files(name));
+      },
+      async importZip(zip, zipName) {
+        const { files, ...info } = guard(() => importZip(zip, zipName));
+        return { ...info, name: await ide.addProject(info.name, info.profile, files, true) };
+      },
+      async addFile(name, fileName, data, overwrite = false) {
+        const { path, content } = guard(() => prepareFile(fileName, data));
+        let exists = false;
+        await s.update<ProjectFiles>(`files:${name}`, (files) => {
+          if (!files) reject(404, `Proje bulunamadı: ${name}`);
+          if (!overwrite && Object.hasOwn(files!, path)) {
+            exists = true;
+            return files!;
+          }
+          const next = { ...files, [path]: content };
+          if (projectSize(next) > MAX_PROJECT_BYTES) reject(413, "Proje çok büyük olur (toplam en çok 20 MB).");
+          return next;
+        });
+        return { path, exists };
+      },
+      async renameFile(name, from, to) {
+        guard(() => validateFilePath(to, { images: isImage(from) }));
+        if (isImage(from) !== isImage(to)) reject(400, "Resim dosyasının uzantısı .ppm ya da .bmp kalmalı");
+        await s.update<ProjectFiles>(`files:${name}`, (files) => {
+          if (!files || !Object.hasOwn(files, from)) reject(404, "Dosya bulunamadı");
+          if (Object.hasOwn(files!, to)) reject(409, `Dosya zaten mevcut: ${to}. Başka bir ad seçin.`);
+          const { [from]: content, ...rest } = files!;
+          return { ...rest, [to]: content };
+        });
+      },
+      async renameProject(from, to) {
+        guard(() => validateProjectName(to));
+        if (ide.active.has(from)) reject(409, "Projede çalışan bir iş var");
+        const files = await ide.files(from);
+        const rename = (a: string, b: string) =>
+          s.update<ProjectInfo[]>("projects", (list = []) => {
+            if (list.some((p) => p.name === b)) reject(409, `Proje zaten var: ${b}`);
+            return list.map((p) => (p.name === a ? { ...p, name: b } : p));
+          });
+        await rename(from, to);
+        try {
+          await s.set(`files:${to}`, files);
+        } catch (e) {
+          await rename(to, from); // ör. depo dolu: proje eski adıyla sağlam kalsın
+          throw e;
+        }
+        await s.delete(`files:${from}`);
+        ide.builds.delete(from);
+      },
+    };
+  }
+
   private claim(project: string, kind: "build" | "run") {
     if (this.active.has(project)) reject(409, "Projede çalışan bir iş var");
     const jobId = crypto.randomUUID();
@@ -146,18 +240,7 @@ export class BrowserIde {
         if (!SUPPORTED.has(profile)) reject(400, "Modern profil (GLFW) tarayıcı modunda henüz desteklenmiyor");
         const source = ide.o.examples.find((e) => e.profile === profile && e.id === (example ?? "baslangic"));
         if (!source) reject(400, `Bu profilde böyle bir örnek yok: '${example}'`);
-        // Ad denetimi ve ekleme tek işlemde: iki sekme aynı adı aynı anda alamaz
-        await s.update<ProjectInfo[]>("projects", (list = []) => {
-          if (list.some((p) => p.name === name)) reject(409, `Proje zaten var: ${name}`);
-          return [...list, { name, profile }];
-        });
-        try {
-          await s.set(`files:${name}`, { ...source!.files });
-        } catch (e) {
-          await ide.unlist(name); // ör. depo dolu: dosyasız proje listede kalmasın
-          throw e;
-        }
-        ide.o.requestPersistence?.();
+        await ide.addProject(name, profile, { ...source!.files });
         return { name, profile };
       },
       async deleteProject(name: string) {

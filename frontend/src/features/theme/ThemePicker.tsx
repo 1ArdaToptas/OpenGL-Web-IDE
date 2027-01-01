@@ -69,7 +69,7 @@ export function ThemePicker({ value, onChange }: { value: ThemeId; onChange: (id
         className="ui-btn inline-flex h-8 cursor-pointer items-center gap-2 rounded border border-border bg-bg px-2 text-fg hover:border-border-strong"
       >
         <Swatches colors={current.preview} />
-        <span className="hidden whitespace-nowrap lg:inline">{current.label}</span>
+        <span className="hidden whitespace-nowrap xl:inline">{current.label}</span>
       </button>
       {open && (
         <div
