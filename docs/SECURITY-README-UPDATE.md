@@ -29,7 +29,7 @@ Tetikleyiciler: `main` push, PR, haftalık (pazartesi 05:17 UTC), elle. Yetki: y
 | `npm audit` | `frontend`, `spikes/browser`; geliştirme bağımlılıkları dahil, her önem derecesi | 0 zafiyet |
 | `pip-audit` | `dev` + `stream` ile kurulan paketler | Zafiyet yok (yerel venv ve Linux/Python 3.12 için çözülen sürümler) |
 | Bandit | `backend/`, `engine/` | 0 orta/yüksek. 3 düşük bulgu, atlanan iki bilgi kuralından: B404, B603 ("subprocess kullanılıyor"). `shell=True`'yu yakalayan B602 açık |
-| Gitleaks 8.30.1 | Bütün Git geçmişi; indirilen dosyanın SHA-256 özeti doğrulanır | **Yerelde çalıştırılmadı.** Benzer desenlerle yapılan geçmiş taramasında eşleşme yok; bu Gitleaks'in yerine geçmez |
+| Gitleaks 8.30.1 | Bütün Git geçmişi; indirilen dosyanın SHA-256 özeti doğrulanır | Yerelde çalıştırılmadı; CI'da ✅ geçti. Push öncesi benzer desenlerle yapılan geçmiş taramasında eşleşme yok; bu Gitleaks'in yerine geçmez |
 | `dependency-review` | Yalnız PR'da yeni eklenen bağımlılıklar | Çalıştırılmadı (PR gerekir) |
 
 ## Doğrulama
@@ -42,12 +42,11 @@ Tetikleyiciler: `main` push, PR, haftalık (pazartesi 05:17 UTC), elle. Yetki: y
 | Görünüm (GitHub'ın Markdown işleyicisi, 1000 ve 375 px) | ✅ yatay taşma yok |
 | README'deki sınır değerleri ve denetim tarihleri | ✅ kod ve belgelerle karşılaştırıldı |
 | Canlı sitede HTTPS yönlendirmesi ve CSP `<meta>` | ✅ |
-| İş akışının GitHub'daki ilk çalışması | ⏳ push sonrası bakılmalı |
+| İş akışının GitHub'daki ilk çalışması (`9c34537`, 2026-12-31) | ✅ bütün işler geçti, Gitleaks dahil; `dependency-review` PR olmadığı için atlandı |
 
 ## Depo sahibinin yapması gerekenler
 
 1. **Private Vulnerability Reporting kapalı** (GitHub API, 2026-12-31). Açmak için: Settings → Advanced Security → Private vulnerability reporting → Enable. Açılana kadar `SECURITY.md`, ayrıntı yazmadan özel kanal istenen geçici yolu gösterir.
-2. Push'tan sonra [ilk Security çalışmasını](https://github.com/1ArdaToptas/OpenGL-Web-IDE/actions/workflows/security.yml) kontrol etmek.
 
 ## Bilinen sınırlar
 

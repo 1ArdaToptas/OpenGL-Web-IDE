@@ -1,0 +1,83 @@
+# Yayın kapısı (ADR-022): pages.yml bu iş akışını çağırır; buradaki bir iş başarısızsa site yayınlanmaz.
+# PR'larda da çalışır (Dependabot güncellemeleri denenmeden birleşmesin).
+# Python/native testler burada yok: MinGW ve gerçek GPU ister, yerelde çalıştırılır (docs/TEST-PLAN.md).
+name: Tests
+
+on:
+  workflow_call:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    name: Birim testleri
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      # Kilit dosyası npm 11 ile yazıldı; Node 22'nin npm 10'u onu "senkron değil" diye reddediyor.
+      - run: npm install -g npm@11.6.2
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm test
+
+  e2e:
+    name: E2E (Edge ${{ matrix.shard }}/3)
+    runs-on: ubuntu-24.04 # Edge bu makinede kurulu gelir; ekran kartı yok (playwright.web.config.ts: SwiftShader)
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm install -g npm@11.6.2
+      - run: npm ci
+      - run: npm run e2e:web -- --shard=${{ matrix.shard }}/3
+      - name: Başarısız testlerin kaydını sakla
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-${{ matrix.shard }}
+          path: frontend/test-results
+          retention-days: 7
+
+  # Yalnız yayını durdurması gerekenler: siteye giren paketlerde yüksek/kritik zafiyet ve sızmış gizli anahtar.
+  # Her önem derecesi, Python tarafı ve spikes/ security.yml'de raporlanır; onlar yayını durdurmaz.
+  security:
+    name: Güvenlik kapısı
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm audit --package-lock-only --audit-level=high
+        working-directory: frontend
+      - uses: ./.github/actions/gitleaks

@@ -1,0 +1,19 @@
+# Ayda bir, toplu güncelleme önerisi. PR'da tests.yml ve security.yml çalışır; birleştirme elle yapılır.
+# Büyük (major) sürümler gruba girmez, ayrı PR olur.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directories: [/frontend, /spikes/browser]
+    schedule: { interval: monthly }
+    groups:
+      npm: { update-types: [minor, patch] }
+  - package-ecosystem: pip
+    directory: /
+    schedule: { interval: monthly }
+    groups:
+      python: { update-types: [minor, patch] }
+  - package-ecosystem: github-actions
+    directories: [/, /.github/actions/gitleaks]
+    schedule: { interval: monthly }
+    groups:
+      actions: { patterns: ["*"] }

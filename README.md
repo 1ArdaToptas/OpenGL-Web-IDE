@@ -254,7 +254,7 @@ Tarayıcı modu statik bir sitedir; GitHub Pages'te ücretsiz yayınlanır.
 
 1. 🍴 Bu depoyu fork'la (veya herkese açık yeni bir depoya push et).
 2. ⚙️ **Settings → Pages → Build and deployment → Source: GitHub Actions**.
-3. 🚀 `main`'e her push'ta [`.github/workflows/pages.yml`](.github/workflows/pages.yml) testleri çalıştırır, derler ve yayınlar: `https://<kullanıcı-adı>.github.io/<depo-adı>/`
+3. 🚀 `main`'e her push'ta [`.github/workflows/pages.yml`](.github/workflows/pages.yml) birim ve tarayıcı testlerini, güvenlik kapısını çalıştırır; hepsi geçerse yayınlar: `https://<kullanıcı-adı>.github.io/<depo-adı>/`
 
 ## 🛠️ Geliştirme
 

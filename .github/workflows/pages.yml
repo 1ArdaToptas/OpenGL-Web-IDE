@@ -17,6 +17,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Yayın kapısı: birim testleri, Edge E2E, yüksek/kritik zafiyet ve gizli anahtar taraması
+  tests:
+    uses: ./.github/workflows/tests.yml
+    permissions:
+      contents: read
+
   build:
     runs-on: ubuntu-latest
     defaults:
@@ -32,7 +38,6 @@ jobs:
       # Kilit dosyası npm 11 ile yazıldı; Node 22'nin npm 10'u onu "senkron değil" diye reddediyor.
       - run: npm install -g npm@11.6.2
       - run: npm ci
-      - run: npm test
       - name: Derle (Pages alt yolu = repo adı; kullanıcı sitesi ise kök)
         env:
           REPO: ${{ github.event.repository.name }}
@@ -45,7 +50,7 @@ jobs:
           path: frontend/dist
 
   deploy:
-    needs: build
+    needs: [tests, build]
     runs-on: ubuntu-latest
     environment:
       name: github-pages

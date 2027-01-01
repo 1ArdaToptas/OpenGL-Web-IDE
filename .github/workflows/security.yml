@@ -1,6 +1,6 @@
 # Otomatik güvenlik taramaları. README'deki "Güvenlik taraması" rozeti bu iş akışının main dalındaki gerçek sonucudur.
 # Hiçbir adımda continue-on-error yok: bir tarama bulgu verirse iş akışı kırmızı olur.
-# Yayını (pages.yml) durdurmaz; ayrı çalışır.
+# Yayını durdurmaz; yayın kapısı (yüksek/kritik zafiyet + gizli anahtar) tests.yml'dedir.
 name: Security
 
 on:
@@ -76,21 +76,12 @@ jobs:
     name: Gizli anahtar taraması (Gitleaks)
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    env:
-      VERSION: 8.30.1
-      SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0 # bütün Git geçmişi taranır
           persist-credentials: false
-      - name: Gitleaks'i indir ve özetini doğrula
-        run: |
-          curl -sSfL -o "$RUNNER_TEMP/gitleaks.tar.gz" \
-            "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz"
-          echo "${SHA256}  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum --check --strict
-          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
-      - run: '"$RUNNER_TEMP/gitleaks" git --redact --no-banner --verbose .'
+      - uses: ./.github/actions/gitleaks
 
   dependency-review:
     name: Yeni bağımlılık incelemesi

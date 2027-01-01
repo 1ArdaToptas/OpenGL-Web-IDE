@@ -1,0 +1,19 @@
+# Sürüm ve özet tek yerde: security.yml ve tests.yml aynı taramayı kullanır.
+name: Gitleaks
+description: Git geçmişinin tamamında gizli anahtar arar (checkout fetch-depth 0 ile yapılmış olmalı)
+runs:
+  using: composite
+  steps:
+    - name: Gitleaks'i indir ve özetini doğrula
+      shell: bash
+      env:
+        VERSION: 8.30.1
+        SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+      run: |
+        curl -sSfL --retry 3 -o "$RUNNER_TEMP/gitleaks.tar.gz" \
+          "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz"
+        echo "${SHA256}  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum --check --strict
+        tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+    - name: Tara
+      shell: bash
+      run: '"$RUNNER_TEMP/gitleaks" git --redact --no-banner --verbose .'
