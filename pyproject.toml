@@ -8,7 +8,7 @@ dependencies = ["fastapi>=0.163", "uvicorn>=0.54", "websockets>=13"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "httpx>=0.28"]
-stream = ["aiortc>=1.16"]  # tarayıcıda görüntü (ADR-018), ~100 MB
+stream = ["aiortc>=1.18.0"]  # tarayıcıda görüntü (ADR-018), ~100 MB
 
 [build-system]
 requires = ["setuptools>=84.1"]
