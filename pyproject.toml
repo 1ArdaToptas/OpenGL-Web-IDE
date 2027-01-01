@@ -4,7 +4,7 @@ version = "0.1.0"
 requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
-dependencies = ["fastapi>=0.163", "uvicorn>=0.54", "websockets>=13"]
+dependencies = ["fastapi>=0.170.3", "uvicorn>=0.54", "websockets>=13"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "httpx>=0.28"]
