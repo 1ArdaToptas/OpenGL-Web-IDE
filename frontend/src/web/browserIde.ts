@@ -44,6 +44,8 @@ interface Options {
   /** Her çalıştırma için yeni bir <canvas> (OffscreenCanvas aktarımı tek seferliktir). */
   createCanvas: () => HTMLCanvasElement;
   rendererInfo?: () => string;
+  /** İlk kayıtta bir kez: tarayıcıdan depoyu kalıcı tutmasını iste. */
+  requestPersistence?: () => void;
 }
 
 type Handlers = { onEvent: (e: IdeEvent) => void; onStatus: (s: SocketStatus) => void };
@@ -109,6 +111,10 @@ export class BrowserIde {
     return files!;
   }
 
+  private unlist(name: string) {
+    return this.o.store.update<ProjectInfo[]>("projects", (list = []) => list.filter((p) => p.name !== name));
+  }
+
   private claim(project: string, kind: "build" | "run") {
     if (this.active.has(project)) reject(409, "Projede çalışan bir iş var");
     const jobId = crypto.randomUUID();
@@ -138,17 +144,25 @@ export class BrowserIde {
       async createProject(name: string, profile: Profile, example?: string) {
         guard(() => validateProjectName(name));
         if (!SUPPORTED.has(profile)) reject(400, "Modern profil (GLFW) tarayıcı modunda henüz desteklenmiyor");
-        const list = await ide.projects();
-        if (list.some((p) => p.name === name)) reject(409, `Proje zaten var: ${name}`);
         const source = ide.o.examples.find((e) => e.profile === profile && e.id === (example ?? "baslangic"));
         if (!source) reject(400, `Bu profilde böyle bir örnek yok: '${example}'`);
-        await s.set(`files:${name}`, { ...source!.files });
-        await s.set("projects", [...list, { name, profile }]);
+        // Ad denetimi ve ekleme tek işlemde: iki sekme aynı adı aynı anda alamaz
+        await s.update<ProjectInfo[]>("projects", (list = []) => {
+          if (list.some((p) => p.name === name)) reject(409, `Proje zaten var: ${name}`);
+          return [...list, { name, profile }];
+        });
+        try {
+          await s.set(`files:${name}`, { ...source!.files });
+        } catch (e) {
+          await ide.unlist(name); // ör. depo dolu: dosyasız proje listede kalmasın
+          throw e;
+        }
+        ide.o.requestPersistence?.();
         return { name, profile };
       },
       async deleteProject(name: string) {
         if (ide.active.has(name)) reject(409, "Projede çalışan bir iş var");
-        await s.set("projects", (await ide.projects()).filter((p) => p.name !== name));
+        await ide.unlist(name);
         await s.delete(`files:${name}`);
         ide.builds.delete(name);
       },
@@ -178,15 +192,19 @@ export class BrowserIde {
         guard(() => validateFilePath(rel));
         const size = new TextEncoder().encode(content).length;
         if (size > MAX_FILE_BYTES) reject(413, "Dosya çok büyük");
-        const files = await ide.files(name);
-        await s.set(`files:${name}`, { ...files, [rel]: content });
+        await s.update<ProjectFiles>(`files:${name}`, (files) => {
+          if (!files) reject(404, `Proje bulunamadı: ${name}`); // başka sekmede silindi: yeniden oluşturma
+          return { ...files, [rel]: content };
+        });
+        ide.o.requestPersistence?.();
         return { path: rel, size };
       },
       async deleteFile(name: string, rel: string) {
-        const files = await ide.files(name);
-        if (!(rel in files)) reject(404, "Dosya bulunamadı");
-        delete files[rel];
-        await s.set(`files:${name}`, files);
+        await s.update<ProjectFiles>(`files:${name}`, (files) => {
+          if (!files || !(rel in files)) reject(404, "Dosya bulunamadı");
+          const { [rel]: _, ...rest } = files!;
+          return rest;
+        });
       },
       async build(name: string, settings: BuildSettings) {
         const files = await ide.files(name);

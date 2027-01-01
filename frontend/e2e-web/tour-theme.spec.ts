@@ -150,8 +150,7 @@ test.describe("temalar", () => {
     }
     await expect(page.locator(".monaco-editor[data-ayni-dugum]")).toHaveCount(1);
     await expect(page.locator(".xterm[data-ayni-dugum]")).toHaveCount(1);
-    // Kaydedilmemiş değişiklik duruyor: sekmede işaret var ve metin başta
-    await expect(page.getByText("kaydedilmedi").first()).toBeAttached(); // sekmede ve dosya ağacında
+    // Yazılan kod duruyor (bu sırada otomatik kaydedildi)
     await editorText(page).click();
     await toTop(page);
     await expect(editorText(page)).toContainText("kaydedilmemis-tema-testi");

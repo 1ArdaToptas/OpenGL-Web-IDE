@@ -9,7 +9,8 @@ import { takeTokenFromLocation } from "./lib/token";
 import { ProgramRunner } from "./runtime/runner";
 import { BrowserIde } from "./web/browserIde";
 import { WEB_EXAMPLES } from "./web/examples";
-import { IdbStore, MemoryStore } from "./web/store";
+import { isOpenElsewhere, openProjectSession } from "./web/projectSession";
+import { openStore, requestPersistence } from "./web/store";
 import { browserSupport, supportMessage } from "./web/support";
 
 applyTheme(loadTheme()); // ilk boyamadan önce: sakura seçiliyse koyu tema yanıp sönmesin
@@ -60,12 +61,7 @@ if (token) {
     }
   });
 
-  let store;
-  try {
-    store = new IdbStore();
-  } catch {
-    store = new MemoryStore(); // IndexedDB kapalıysa projeler yalnız bu oturumda kalır
-  }
+  const { store, persistent } = await openStore();
 
   const ide: BrowserIde = new BrowserIde({
     store,
@@ -84,6 +80,7 @@ if (token) {
       return canvas;
     },
     rendererInfo,
+    requestPersistence: persistent ? () => void requestPersistence() : undefined,
   });
 
   root.render(
@@ -91,10 +88,17 @@ if (token) {
       <App
         token={null}
         mode="web"
-        deps={{ api: ide.api, createSocket: (project, h) => ide.createSocket(project, h) }}
+        deps={{
+          api: ide.api,
+          createSocket: (project, h) => ide.createSocket(project, h),
+          // Geçici depo sekmeye özeldir: paylaşılan bir şey yok, kilit gerekmez
+          openSession: persistent ? openProjectSession : undefined,
+          isOpenElsewhere: persistent ? isOpenElsewhere : undefined,
+        }}
         canvasHost={canvasHost}
         downloads={downloads}
         supportNote={supportMessage(browserSupport())}
+        temporaryStorage={!persistent}
       />
     </StrictMode>,
   );

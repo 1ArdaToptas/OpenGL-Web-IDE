@@ -54,6 +54,7 @@ OpenGL dersine başlayan herkes aynı duvara çarpar: derleyici kurulumu, kütü
 - 🇹🇷 **Hatalar Türkçe.** `undefined reference`, `expected ';'` gibi derleyici iletileri sade Türkçeye çevrilir, nasıl düzeltileceği yazılır ve hatalı satır editörde işaretlenir.
 - 🎓 **Öğreterek öğretir.** Nokta-çizgiden ışığa, dokudan ekrana yazıya kadar Türkçe açıklamalı, tek tıkla açılan hazır örnekler.
 - 📴 **İnternet olmadan da çalışır.** İlk derlemeden sonra her şey önbellekte; projeler tarayıcında saklanır.
+- 💾 **Kodun kendiliğinden kaydedilir.** Yazmayı bırakınca kayıt yapılır, sayfayı yenileyince son projen açılır. Aynı projeyi iki sekmede açarsan yalnız biri düzenler. Tarayıcı verilerini silmek projeleri de siler.
 - 🖥️ **İstersen yerel GPU'nla.** Windows'ta yerel modla aynı arayüzden gerçek MinGW-w64 + CMake derlemesi ve gerçek masaüstü OpenGL penceresi.
 
 ## 🚀 Hızlı başlangıç

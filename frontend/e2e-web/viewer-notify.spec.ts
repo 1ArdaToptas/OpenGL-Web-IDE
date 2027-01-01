@@ -170,12 +170,15 @@ test("ayrı pencere: oran korunarak ölçeklenir, büyütülür; tam ekran ve se
   const box = async () => (await canvas.boundingBox())!;
   await popup.setViewportSize({ width: 1000, height: 700 });
   await expect.poll(async () => (await box()).width, { timeout: 5000 }).toBeGreaterThan(800); // panelde 400'de kalırdı
-  let b = await box();
-  expect(Math.abs(b.width / b.height - 2)).toBeLessThan(0.05); // 400×200 oranı korunur
+  // Yeniden boyutlanma bir kare sürebilir (yüklü CI makinesi): son hâl beklenir
+  const ratioError = async () => {
+    const b = await box();
+    return Math.abs(b.width / b.height - 2);
+  };
+  await expect.poll(ratioError, { timeout: 5000 }).toBeLessThan(0.05); // 400×200 oranı korunur
   await popup.setViewportSize({ width: 500, height: 600 });
   await expect.poll(async () => (await box()).width, { timeout: 5000 }).toBeLessThanOrEqual(500); // pencereye tam sığar
-  b = await box();
-  expect(Math.abs(b.width / b.height - 2)).toBeLessThan(0.05);
+  await expect.poll(ratioError, { timeout: 5000 }).toBeLessThan(0.05);
   expect(near(await centerPixel(canvas, page), [0, 255, 0], 10)).toBe(true);
 
   // Tam ekran (tarayıcı izin verdiyse) — düğme durumu belgeyle eşleşir
@@ -282,19 +285,35 @@ test("projeyi sil: özel onay; Enter ve Escape güvenli, Vazgeç korur, onay sil
   await expect(page.getByLabel("Proje", { exact: true })).not.toHaveValue(name);
 });
 
-test("kaydedilmemiş değişiklik: sekme kapatılırken uyarı; Vazgeç içeriği korur", { tag: "@tum-tarayicilar" }, async ({ page }) => {
+test("sekme kapatılırken sormadan kaydedilir; kaydedilemezse uyarır ve Vazgeç içeriği korur", { tag: "@tum-tarayicilar" }, async ({ page }) => {
   await openWeb(page);
   await createProject(page, uniqueName("kirli"));
-  await page.locator(".monaco-editor .view-lines").first().click();
-  await page.keyboard.press("Control+End");
-  await page.keyboard.type("x");
   const close = page.getByRole("button", { name: /^Kapat / }).first();
+  const type = async (text: string) => {
+    await page.locator(".monaco-editor .view-lines").first().click();
+    // Dosya başı (WebKit Mac kısayolu bekler): editör yalnız görünen satırları çizer
+    await page.keyboard.press(test.info().project.name === "webkit" ? "Meta+ArrowUp" : "Control+Home");
+    await page.keyboard.type(text);
+  };
+  await type("//x1y ");
+  await close.click();
+  await expect(page.locator(".monaco-editor")).toHaveCount(0);
+  await page.getByRole("button", { name: "main.c", exact: true }).click();
+  await expect(page.locator(".monaco-editor .view-lines").first()).toContainText("x1y");
+
+  // Depo yazmayı reddediyor (ör. disk dolu): kod sessizce kaybolmaz
+  await page.evaluate(() => {
+    IDBObjectStore.prototype.put = () => {
+      throw new DOMException("dolu", "QuotaExceededError");
+    };
+  });
+  await type("//z2w ");
   await close.click();
   const dlg = page.getByRole("alertdialog", { name: "Kaydedilmemiş değişiklikler var" });
   await expect(dlg).toBeVisible();
+  await expect(page.getByRole("region", { name: "Bildirimler" })).toContainText("depolama alanı doldu");
   await dlg.getByRole("button", { name: "Vazgeç" }).click();
-  await expect(dlg).toBeHidden();
-  await expect(page.locator(".monaco-editor").first()).toBeVisible();
+  await expect(page.locator(".monaco-editor .view-lines").first()).toContainText("z2w");
   await close.click();
   await dlg.getByRole("button", { name: "Kaydetmeden devam et" }).click();
   await expect(page.locator(".monaco-editor")).toHaveCount(0);

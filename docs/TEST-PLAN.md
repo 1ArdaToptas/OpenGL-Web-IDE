@@ -67,6 +67,8 @@ Edge (headless) + gerçek backend/toolchain/GPU; geçici workspace, port 8799, t
 5. Token adres çubuğundan silinir; yenilemede bağlanma talimatı.
 6. Yanlış token → bağlanma talimatı, IDE açılmaz.
 
+Tarayıcı modu (`frontend/e2e-web/`, `npm run e2e:web`): yayın kapısı (ADR-022). Kod kaybı senaryoları `persistence.spec.ts`'te; depodaki gerçek içeriğe bakar.
+
 ## 6. Raporlama
 
 Her görev sonunda: `pytest` özet satırı (passed/failed/skipped), Vitest özeti; atlanan `native` testleri açıkça belirtilir.

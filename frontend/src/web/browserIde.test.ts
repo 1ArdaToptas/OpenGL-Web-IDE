@@ -97,6 +97,17 @@ describe("BrowserIde", () => {
     await expect(api.writeFile("p", "src/a.exe", "x")).rejects.toBeInstanceOf(ApiError);
   });
 
+  it("aynı anda iki dosya kaydı birbirini ezmez; silinmiş projeye kayıt onu geri getirmez", async () => {
+    const { api } = setup();
+    await api.createProject("p", "legacy");
+    await Promise.all([api.writeFile("p", "src/a.c", "a"), api.writeFile("p", "src/b.c", "b")]);
+    expect((await api.readFile("p", "src/a.c")).content).toBe("a");
+    expect((await api.readFile("p", "src/b.c")).content).toBe("b");
+    await api.deleteProject("p");
+    await expect(api.writeFile("p", "src/a.c", "x")).rejects.toMatchObject({ status: 404 });
+    await expect(api.tree("p")).rejects.toMatchObject({ status: 404 });
+  });
+
   it("proje silinince dosyaları da silinir", async () => {
     const { api } = setup();
     await api.createProject("p", "legacy");

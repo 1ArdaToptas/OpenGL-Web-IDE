@@ -23,12 +23,17 @@ import type { Diagnostic, ExampleInfo, Health, IdeEvent, Profile, ProjectInfo, S
 import { ProjectSocket, type SocketStatus, wsUrl } from "./lib/ws";
 import { dirtyTabs, ideReducer, initialState, toolbarState } from "./state/ide";
 import { Icon } from "./ui/Icon";
+import { loadLastProject, saveLastProject } from "./web/lastProject";
+import type { ProjectSession, SessionHandlers } from "./web/projectSession";
 
 type Handlers = { onEvent: (e: IdeEvent) => void; onStatus: (s: SocketStatus) => void };
 
 export interface Deps {
   api: Api;
   createSocket: (project: string, h: Handlers) => { close: () => void; send: (message: object) => boolean };
+  /** Tarayıcı modu: aynı projeyi iki sekmenin birden düzenlemesini önler. */
+  openSession?: (project: string, h: SessionHandlers) => ProjectSession;
+  isOpenElsewhere?: (project: string) => Promise<boolean>;
 }
 
 function defaultDeps(token: string): Deps {
@@ -80,7 +85,14 @@ interface AppProps {
   downloads?: ProgressStore;
   /** Tarayıcı modunda eksik tarayıcı özellikleri (ör. OffscreenCanvas, JSPI) için uyarı metni. */
   supportNote?: string | null;
+  /** Tarayıcı depolamaya izin vermedi: projeler yalnız bu sekme açıkken durur. */
+  temporaryStorage?: boolean;
 }
+
+/** Otomatik kayıt (tarayıcı modu): yazma durunca; durmadan yazılırsa en geç MAX_WAIT'te. */
+const AUTOSAVE_MS = 1000;
+const AUTOSAVE_MAX_WAIT_MS = 5000;
+const AUTOSAVE_RETRY_MS = 10_000;
 
 export function App(props: AppProps) {
   return (
@@ -90,7 +102,7 @@ export function App(props: AppProps) {
   );
 }
 
-function IdeApp({ token, deps: injected, mode = "local", canvasHost, downloads, supportNote }: AppProps) {
+function IdeApp({ token, deps: injected, mode = "local", canvasHost, downloads, supportNote, temporaryStorage }: AppProps) {
   const { notify, dismissKey, confirm } = useNotify();
   const web = mode === "web";
   const deps = useMemo(
@@ -165,6 +177,11 @@ function IdeApp({ token, deps: injected, mode = "local", canvasHost, downloads, 
   const [newFile, setNewFile] = useState<string | null>(null);
   const [newFileError, setNewFileError] = useState<string | null>(null);
 
+  // Başka sekme bu projeyi düzenliyorsa burada salt okunur (kilit sonucu gelene dek düzenlenebilir sayılır)
+  const [readOnly, setReadOnly] = useState(false);
+  const session = useRef<ProjectSession | null>(null);
+  const deleting = useRef(new Set<string>()); // silinmekte olan dosyayı otomatik kayıt geri getirmesin
+  const selection = useRef(0); // üst üste proje seçiminde yalnız sonuncusu açılır
   const api = deps?.api;
   const projectName = state.project?.name;
   const apiRef = useRef(api);
@@ -264,10 +281,82 @@ function IdeApp({ token, deps: injected, mode = "local", canvasHost, downloads, 
   const hasDirty = dirtyTabs(state).length > 0;
   useEffect(() => {
     if (!hasDirty) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    const warn = (e: BeforeUnloadEvent) => {
+      if (web) void saveDirtyRef.current(); // uyarı açıkken kayıt tamamlanabilir
+      e.preventDefault();
+    };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [hasDirty]);
+  }, [hasDirty, web]);
+
+  // --- Otomatik kayıt (yalnız tarayıcı modu) ---
+  const firstDirtyAt = useRef(0);
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    if (!web || readOnly || !hasDirty) {
+      firstDirtyAt.current = 0;
+      return;
+    }
+    const now = Date.now();
+    firstDirtyAt.current ||= now;
+    const delay = Math.max(0, Math.min(AUTOSAVE_MS, firstDirtyAt.current + AUTOSAVE_MAX_WAIT_MS - now));
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    const timer = setTimeout(async () => {
+      firstDirtyAt.current = 0;
+      if (!(await saveDirtyRef.current())) retryTimer = setTimeout(() => setRetry((n) => n + 1), AUTOSAVE_RETRY_MS);
+    }, delay);
+    return () => {
+      clearTimeout(timer);
+      clearTimeout(retryTimer);
+    };
+  }, [web, readOnly, hasDirty, state.tabs, retry]);
+
+  // Sekme arka plana geçince beklemeden kaydet (tarayıcı arka plandaki sekmeyi kapatabilir)
+  useEffect(() => {
+    if (!web) return;
+    const onHide = () => {
+      if (document.visibilityState === "hidden") void saveDirtyRef.current();
+    };
+    document.addEventListener("visibilitychange", onHide);
+    return () => document.removeEventListener("visibilitychange", onHide);
+  }, [web]);
+
+  // --- Aynı proje iki sekmede: yalnız biri düzenler ---
+  useEffect(() => {
+    setReadOnly(false);
+    if (!deps?.openSession || !projectName) return;
+    const s = deps.openSession(projectName, {
+      onEditable: (editable) => {
+        setReadOnly(!editable);
+        if (editable) void reloadRef.current(true);
+      },
+      flush: async () => {
+        await new Promise((r) => setTimeout(r)); // son tuş vuruşu duruma işlensin
+        return saveDirtyRef.current(true);
+      },
+      onRemoteChange: () => reloadRef.current(false),
+    });
+    session.current = s;
+    return () => {
+      session.current = null;
+      s.close();
+    };
+  }, [deps, projectName]);
+
+  // Son açık proje ve dosya (yenilemede geri gelir)
+  useEffect(() => {
+    if (web && projectName) saveLastProject({ project: projectName, path: state.active ?? undefined });
+  }, [web, projectName, state.active]);
+  useEffect(() => {
+    const last = web ? loadLastProject() : null;
+    if (!api || !last) return;
+    void (async () => {
+      const exists = (await api.listProjects()).some((p) => p.name === last.project);
+      // Başka sekmede açıksa kendiliğinden açma: yeni sekme büyük olasılıkla başka proje için
+      if (!exists || (await deps?.isOpenElsewhere?.(last.project))) return;
+      if (selection.current === 0) await selectProject(last.project, false, last.path);
+    })().catch(() => {}); // liste hatası zaten bildirildi
+  }, [api]);
 
   const openFile = useCallback(
     async (path: string, project = stateRef.current.project?.name) => {
@@ -287,7 +376,8 @@ function IdeApp({ token, deps: injected, mode = "local", canvasHost, downloads, 
 
   /** Kaydedilmemiş değişiklikler kaybolacaksa sorar; devam edilecekse true. */
   async function confirmDiscard(action: string, paths = dirtyTabs(stateRef.current).map((t) => t.path)) {
-    if (paths.length === 0) return true;
+    if (paths.length === 0 || readOnly) return true;
+    if (web && (await saveDirtyRef.current())) return true; // tarayıcı modunda sormak yerine kaydedilir
     return confirm({
       key: "kaydedilmemis",
       title: "Kaydedilmemiş değişiklikler var",
@@ -297,17 +387,19 @@ function IdeApp({ token, deps: injected, mode = "local", canvasHost, downloads, 
     });
   }
 
-  async function selectProject(name: string, ask = true) {
+  async function selectProject(name: string, ask = true, path?: string) {
     if (!api) return;
+    const turn = ++selection.current;
     if (ask && name !== stateRef.current.project?.name && !(await confirmDiscard("Başka projeye geçince"))) return;
     const info = projects.find((p) => p.name === name) ?? (await api.listProjects()).find((p) => p.name === name);
     if (!info) return;
     try {
       const tree = await api.tree(name);
+      if (turn !== selection.current) return;
       dispatch({ type: "projectOpened", project: info, tree });
       // Önce kaynak kod: src/ altında ikili dosya (ör. doku resmi doku.ppm) alfabede önde olabilir
       const files = tree.filter((t) => t.type === "file" && t.path.startsWith("src/"));
-      const first = files.find((t) => /\.(c|cpp)$/i.test(t.path)) ?? files[0];
+      const first = tree.find((t) => t.type === "file" && t.path === path) ?? files.find((t) => /\.(c|cpp)$/i.test(t.path)) ?? files[0];
       if (first) await openFile(first.path, name);
     } catch (e) {
       reportError(e, "Proje açılamadı");
@@ -318,8 +410,46 @@ function IdeApp({ token, deps: injected, mode = "local", canvasHost, downloads, 
     const tab = stateRef.current.tabs.find((t) => t.path === path);
     if (!api || !projectName || !tab) return;
     await api.writeFile(projectName, path, tab.content);
-    dispatch({ type: "fileSaved", path, content: tab.content });
+    // Kayıt sürerken başka projeye geçildiyse aynı adlı dosyanın durumu bozulmasın
+    if (stateRef.current.project?.name === projectName) dispatch({ type: "fileSaved", path, content: tab.content });
+    session.current?.changed();
   }
+
+  /** Kaydedilmemiş her şeyi sessizce kaydeder; başarısızsa bildirir ve false döner.
+   *  handover: düzenleme hakkı bırakılırken son kayıt (salt okunura geçilmiş olsa da yazar). */
+  async function saveDirty(handover = false) {
+    if (readOnly && !handover) return true;
+    try {
+      for (const tab of dirtyTabs(stateRef.current)) if (!deleting.current.has(tab.path)) await save(tab.path);
+      dismissKey("otomatik-kayit");
+      return true;
+    } catch (e) {
+      notify({ kind: "error", key: "otomatik-kayit", title: "Değişiklikler kaydedilemedi", detail: `${errorText(e)} Kodunu kopyalayıp başka yerde sakla.` });
+      return false;
+    }
+  }
+  const saveDirtyRef = useRef(saveDirty);
+  saveDirtyRef.current = saveDirty;
+
+  /** Başka sekmede kaydedilen içeriği alır. keepDirty: burada henüz kaydedilmemiş dosyaya dokunma. */
+  async function reloadFromStore(keepDirty: boolean) {
+    const project = stateRef.current.project?.name;
+    if (!api || !project) return;
+    try {
+      const tree = await api.tree(project);
+      const contents: Record<string, string | null> = {};
+      for (const t of stateRef.current.tabs) {
+        contents[t.path] = tree.some((e) => e.path === t.path) ? (await api.readFile(project, t.path)).content : null;
+      }
+      if (stateRef.current.project?.name !== project) return;
+      dispatch({ type: "treeLoaded", tree });
+      dispatch({ type: "tabsReloaded", contents, keepDirty });
+    } catch (e) {
+      reportError(e, "Proje yenilenemedi");
+    }
+  }
+  const reloadRef = useRef(reloadFromStore);
+  reloadRef.current = reloadFromStore;
 
   async function guarded(action: () => Promise<unknown>, title?: string) {
     try {
@@ -379,6 +509,7 @@ function IdeApp({ token, deps: injected, mode = "local", canvasHost, downloads, 
     setNewFile(null);
     setNewFileError(null);
     notify({ kind: "success", title: "Dosya oluşturuldu", detail: path });
+    session.current?.changed();
     await guarded(async () => {
       await reloadTree();
       await openFile(path);
@@ -394,12 +525,15 @@ function IdeApp({ token, deps: injected, mode = "local", canvasHost, downloads, 
       danger: true,
     });
     if (!ok) return;
+    deleting.current.add(path);
     await guarded(async () => {
       await api!.deleteFile(projectName!, path);
       dispatch({ type: "tabClosed", path });
+      session.current?.changed();
       await reloadTree();
       notify({ kind: "success", title: "Dosya silindi", detail: path });
     }, "Dosya silinemedi");
+    deleting.current.delete(path);
   }
 
   async function deleteProject() {
@@ -414,6 +548,8 @@ function IdeApp({ token, deps: injected, mode = "local", canvasHost, downloads, 
     if (!ok) return;
     await guarded(async () => {
       await api!.deleteProject(name);
+      if (web) saveLastProject(null);
+      session.current?.changed();
       dispatch({ type: "projectClosed" });
       setProjects(await api!.listProjects());
       notify({ kind: "success", title: "Proje silindi", detail: name });
@@ -481,7 +617,7 @@ function IdeApp({ token, deps: injected, mode = "local", canvasHost, downloads, 
         config={config}
         onSelectProject={selectProject}
         onNewProject={() => setShowNew(true)}
-        onDeleteProject={() => void deleteProject()}
+        onDeleteProject={readOnly ? undefined : () => void deleteProject()}
         onConfig={setConfig}
         onBuild={build}
         onRun={run}
@@ -496,6 +632,23 @@ function IdeApp({ token, deps: injected, mode = "local", canvasHost, downloads, 
           {supportNote}
         </div>
       )}
+      {temporaryStorage && (
+        <div role="alert" className="border-b border-border bg-warning/15 px-3 py-1.5 text-warning">
+          Tarayıcı depolamaya izin vermiyor: projelerin bu sekme kapanınca silinir. Gizli pencere kullanıyorsan normal pencerede aç.
+        </div>
+      )}
+      {readOnly && (
+        <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border bg-warning/15 px-3 py-1.5 text-warning">
+          <span>Bu proje başka bir sekmede düzenleniyor. Burada okuyabilir ve çalıştırabilirsin.</span>
+          <button
+            type="button"
+            onClick={() => void session.current?.takeOver()}
+            className="ui-btn h-7 cursor-pointer rounded border border-border bg-surface px-3 text-fg hover:bg-surface-2"
+          >
+            Burada düzenle
+          </button>
+        </div>
+      )}
       {missing.length > 0 && (
         <div role="alert" className="border-b border-border bg-warning/15 px-3 py-1.5 text-warning">
           Derleme araçları eksik: {missing.join(", ")}. MSYS2 UCRT64 paketlerini kurun (docs/REQUIREMENTS.md TR-01).
@@ -506,7 +659,7 @@ function IdeApp({ token, deps: injected, mode = "local", canvasHost, downloads, 
         <aside className="flex w-60 shrink-0 flex-col border-r border-border bg-surface" aria-label="Dosyalar">
           <div className="ui-titlebar flex h-9 shrink-0 items-center justify-between border-b border-border px-3 text-fg-muted">
             <span className="text-[12px] font-semibold tracking-wide uppercase">Dosyalar</span>
-            {state.project && (
+            {state.project && !readOnly && (
               <button
                 type="button"
                 aria-label="Yeni dosya"
@@ -560,7 +713,7 @@ function IdeApp({ token, deps: injected, mode = "local", canvasHost, downloads, 
               active={state.active}
               dirty={dirty}
               onOpen={(p) => openFile(p)}
-              onDelete={(p) => void deleteFile(p)}
+              onDelete={readOnly ? undefined : (p) => void deleteFile(p)}
             />
           </div>
         </aside>
@@ -605,14 +758,16 @@ function IdeApp({ token, deps: injected, mode = "local", canvasHost, downloads, 
               <EditorPane
                 path={activeTab.path}
                 value={activeTab.content}
+                load={activeTab.load}
                 markers={toMarkers(state.diagnostics, activeTab.path, { web })}
                 web={web}
                 theme={monacoTheme(theme)}
                 ruler={ruler}
                 projectFiles={state.tree.filter((e) => e.type === "file").map((e) => e.path)}
                 reveal={reveal}
+                readOnly={readOnly}
                 onChange={(content) => dispatch({ type: "contentChanged", path: activeTab.path, content })}
-                onSave={() => void saveWithFeedback(activeTab.path)}
+                onSave={() => !readOnly && void saveWithFeedback(activeTab.path)}
               />
             ) : (
               <p className="p-4 text-fg-muted">{state.project ? "Soldan bir dosya açın." : "Bir proje seçin veya yeni proje oluşturun."}</p>
@@ -718,6 +873,7 @@ function IdeApp({ token, deps: injected, mode = "local", canvasHost, downloads, 
           {state.project ? CONNECTION_LABEL[state.connection] : "Proje seçilmedi"}
         </span>
         {web && <span className="text-info">Tarayıcı modu — kod bu bilgisayarda, tarayıcıda çalışır</span>}
+        {web && state.project && !readOnly && !temporaryStorage && <span>{hasDirty ? "Kaydediliyor…" : "Kaydedildi"}</span>}
         {downloads && <DownloadStatus store={downloads} />}
         {health?.toolchain.ok && <span>{health.toolchain.versions.gcc ?? health.toolchain.versions.clang ?? "gcc"}</span>}
         {state.lastExit && <span className="ml-auto">{exitSummary(state.lastExit)}</span>}

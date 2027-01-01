@@ -14,6 +14,8 @@ export interface Reveal {
 interface Props {
   path: string;
   value: string;
+  /** İçeriğin depodan yükleniş numarası (Tab.load) */
+  load: number;
   markers: Marker[];
   reveal: Reveal | null;
   onChange: (value: string) => void;
@@ -26,11 +28,13 @@ interface Props {
   theme?: string;
   /** Kaydırma çubuğundaki hata/uyarı işaretlerinin renkleri (tema paletinden) */
   ruler?: { error: string; warning: string };
+  /** Proje başka sekmede düzenleniyor */
+  readOnly?: boolean;
 }
 
 type IEditor = Parameters<OnMount>[0];
 
-export function EditorPane({ path, value, markers, reveal, onChange, onSave, web = true, projectFiles = [], theme = "oglide-dark", ruler }: Props) {
+export function EditorPane({ path, value, load, markers, reveal, onChange, onSave, web = true, projectFiles = [], theme = "oglide-dark", ruler, readOnly = false }: Props) {
   const editorRef = useRef<IEditor | null>(null);
   const saveRef = useRef(onSave);
   const decorationsRef = useRef<ReturnType<IEditor["createDecorationsCollection"]> | null>(null);
@@ -48,6 +52,16 @@ export function EditorPane({ path, value, markers, reveal, onChange, onSave, web
     const model = editorRef.current?.getModel();
     if (model) monaco.editor.setModelMarkers(model, "gcc", markers);
   }, [markers, path]);
+
+  // Metin editöre yalnız depodan yüklenince verilir. `value` her tuşta geri verilseydi, arayüz yazmanın gerisinde
+  // kaldığında (yavaş makine, hızlı yazma) eski metin yeninin üstüne basılır, imleç sona sıçrar ve kod karışırdı.
+  const applied = useRef(new Map<string, number>());
+  useEffect(() => {
+    const model = editorRef.current?.getModel();
+    if (!model || applied.current.get(path) === load) return;
+    applied.current.set(path, load);
+    if (model.getValue() !== value) model.setValue(value);
+  }, [path, load, value, mounted]);
 
   // Hatalı satır vurgusu + #include durumları (yazdıkça güncellenir)
   const filesKey = projectFiles.join("|");
@@ -73,7 +87,7 @@ export function EditorPane({ path, value, markers, reveal, onChange, onSave, web
   return (
     <Editor
       path={path}
-      value={value}
+      defaultValue={value}
       language={languageFor(path)}
       theme={theme}
       onMount={onMount}
@@ -85,6 +99,8 @@ export function EditorPane({ path, value, markers, reveal, onChange, onSave, web
         automaticLayout: true,
         scrollBeyondLastLine: false,
         tabSize: 4,
+        readOnly,
+        readOnlyMessage: { value: "Bu proje başka bir sekmede düzenleniyor. Yazmak için üstteki “Burada düzenle” düğmesine bas." },
         glyphMargin: true, // hatalı satırın yanında işaret
       }}
     />
